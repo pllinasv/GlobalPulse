@@ -14,16 +14,14 @@ backend/              FastAPI application
 
 ## Getting started
 
-Requirements: Node.js 20.9 or newer, pnpm, and Python 3.10 or newer. Install pnpm following the [official instructions](https://pnpm.io/installation).
+Requirements: Node.js 20.9 or newer, pnpm, uv, and Python 3.10 or newer. Install [pnpm](https://pnpm.io/installation) and [uv](https://docs.astral.sh/uv/getting-started/installation/) using their official instructions.
 
 Start the API in one terminal:
 
 ```bash
 cd backend
-python -m venv .venv
-source .venv/bin/activate
-pip install -e .
-uvicorn app.main:app --reload
+uv sync
+uv run uvicorn app.main:app --reload
 ```
 
 Start the frontend in another terminal:
