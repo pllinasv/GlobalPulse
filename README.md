@@ -11,6 +11,7 @@ The simulator is for education and exploration. Its outputs are hypothetical, de
 
 ## Data sources
 
+- The interactive map uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/) through Leaflet. `frontend/public/world-land.svg` is a local fallback generated from [Natural Earth 1:110m land data](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), so geography remains visible if tiles fail to load. Review the tile usage policy before production deployment.
 - [ReliefWeb API](https://apidoc.reliefweb.int/) — reports and disaster-related information that can provide context for the map. Reports should not automatically be interpreted as verified disease case counts. ReliefWeb requires an approved `appname` on API requests.
 - [World Bank Country API](https://api.worldbank.org/v2/country?format=json) — country names, codes, regions, and available coordinates for organizing and locating information. This endpoint does not require an API key.
 
