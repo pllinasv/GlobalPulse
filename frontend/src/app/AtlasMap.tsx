@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 
 type Location = { country: string; region: string; lng: number; lat: number };
+type EventLocation = { title: string; source: string; url: string; lng: number; lat: number; kind: string };
 type Props = {
   locations: Location[];
+  eventLocations?: EventLocation[];
+  onEventSelect?: (event: EventLocation) => void;
   region: string;
   country: string | null;
   onCountrySelect: (country: string) => void;
@@ -14,12 +17,15 @@ type Props = {
 const views: Record<string, { center: [number, number]; zoom: number }> = {
   "All regions": { center: [19, 13], zoom: 2 },
   Americas: { center: [8, -76], zoom: 3 },
-  Europe: { center: [49, 13], zoom: 4 },
-  Africa: { center: [3, 19], zoom: 3 },
-  "Asia Pacific": { center: [22, 105], zoom: 3 },
+  "Europe & Central Asia": { center: [49, 30], zoom: 3 },
+  "Sub-Saharan Africa": { center: [-5, 20], zoom: 3 },
+  "East Asia & Pacific": { center: [22, 115], zoom: 3 },
+  "South Asia": { center: [22, 78], zoom: 4 },
+  "Middle East & North Africa": { center: [27, 35], zoom: 3 },
+  Other: { center: [19, 13], zoom: 2 },
 };
 
-export default function AtlasMap({ locations, region, country, onCountrySelect }: Props) {
+export default function AtlasMap({ locations, eventLocations = [], onEventSelect, region, country, onCountrySelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markersRef = useRef<L.LayerGroup | null>(null);
@@ -75,10 +81,23 @@ export default function AtlasMap({ locations, region, country, onCountrySelect }
       marker.on("click", () => onCountrySelect(location.country));
       marker.addTo(markers);
     });
+    eventLocations.forEach((event) => {
+      const marker = L.circleMarker([event.lat, event.lng], {
+        radius: event.kind === "earthquake" ? 6 : 8,
+        color: "#d8fbff",
+        weight: 2,
+        fillColor: event.kind === "earthquake" ? "#71d8ed" : "#f6d365",
+        fillOpacity: .95,
+        className: "atlas-event-point",
+      });
+      marker.bindTooltip(`${event.source}: ${event.title}`, { direction: "top", offset: [0, -8], className: "atlas-tooltip" });
+      marker.on("click", () => onEventSelect?.(event));
+      marker.addTo(markers);
+    });
     const focused = locations.find((location) => location.country === country);
     if (focused) map.flyTo([focused.lat, focused.lng], 4, { duration: .9 });
     else map.flyTo(views[region].center, views[region].zoom, { duration: .9 });
-  }, [locations, region, country, onCountrySelect]);
+  }, [locations, eventLocations, onEventSelect, region, country, onCountrySelect]);
 
   return (
     <div className={`atlas-map atlas-map--${theme}`}>

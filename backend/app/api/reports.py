@@ -1,0 +1,231 @@
+"""Country indicators and source-attributed WHO outbreak notices."""
+
+import json
+import re
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from fastapi import APIRouter, HTTPException
+
+router = APIRouter(tags=["reports"])
+WORLD_BANK_URL = "https://api.worldbank.org/v2/country"
+WHO_DON_URL = "https://www.who.int/api/news/diseaseoutbreaknews"
+WHO_REPORTS_URL = "https://www.who.int/emergencies/disease-outbreak-news"
+CDC_OUTBREAKS_URL = "https://tools.cdc.gov/api/v2/resources/media/281321.rss"
+CDC_TRAVEL_URL = "https://wwwnc.cdc.gov/travel/rss/notices.xml"
+_cache: dict[str, tuple[datetime, object]] = {}
+
+# Compact offline centroids keep the map navigable during a provider outage.
+_OFFLINE_COUNTRIES = [
+    ("USA", "United States", "Americas", 39.8, -98.6), ("CAN", "Canada", "Americas", 56.1, -106.3),
+    ("MEX", "Mexico", "Americas", 23.6, -102.5), ("BRA", "Brazil", "Americas", -10.8, -52.9),
+    ("ARG", "Argentina", "Americas", -38.4, -63.6), ("CHL", "Chile", "Americas", -35.7, -71.5),
+    ("GBR", "United Kingdom", "Europe & Central Asia", 55.4, -3.4), ("FRA", "France", "Europe & Central Asia", 46.2, 2.2),
+    ("DEU", "Germany", "Europe & Central Asia", 51.2, 10.4), ("ESP", "Spain", "Europe & Central Asia", 40.5, -3.7),
+    ("ITA", "Italy", "Europe & Central Asia", 41.9, 12.6), ("UKR", "Ukraine", "Europe & Central Asia", 48.4, 31.2),
+    ("RUS", "Russian Federation", "Europe & Central Asia", 61.5, 105.3), ("NGA", "Nigeria", "Sub-Saharan Africa", 9.1, 8.7),
+    ("COD", "Democratic Republic of the Congo", "Sub-Saharan Africa", -4.0, 21.8), ("KEN", "Kenya", "Sub-Saharan Africa", 0.2, 37.9),
+    ("ZAF", "South Africa", "Sub-Saharan Africa", -30.6, 22.9), ("ETH", "Ethiopia", "Sub-Saharan Africa", 9.1, 40.5),
+    ("CHN", "China", "East Asia & Pacific", 35.9, 104.2), ("JPN", "Japan", "East Asia & Pacific", 36.2, 138.3),
+    ("IDN", "Indonesia", "East Asia & Pacific", -0.8, 113.9), ("AUS", "Australia", "East Asia & Pacific", -25.3, 133.8),
+    ("IND", "India", "South Asia", 20.6, 78.9), ("PAK", "Pakistan", "South Asia", 30.4, 69.3),
+    ("BGD", "Bangladesh", "South Asia", 23.7, 90.4), ("AFG", "Afghanistan", "South Asia", 33.9, 67.7),
+    ("TUR", "Turkiye", "Middle East & North Africa", 38.9, 35.2), ("EGY", "Egypt", "Middle East & North Africa", 26.8, 30.8),
+    ("IRN", "Iran", "Middle East & North Africa", 32.4, 53.7), ("SAU", "Saudi Arabia", "Middle East & North Africa", 23.9, 45.1),
+]
+
+
+def _offline_countries() -> list[dict]:
+    return [{"code": code, "name": name, "region": region, "lat": lat, "lng": lng}
+            for code, name, region, lat, lng in _OFFLINE_COUNTRIES]
+
+
+def _get_json(url: str, params: dict[str, str | list[str]]) -> object:
+    request = Request(f"{url}?{urlencode(params, doseq=True)}", headers={"User-Agent": "GlobalPulse/0.1 (health report pilot)"})
+    with urlopen(request, timeout=12) as response:
+        return json.load(response)
+
+
+def _get_xml(url: str) -> ET.Element:
+    request = Request(url, headers={"User-Agent": "GlobalPulse/0.1 (outbreak notice pilot)"})
+    with urlopen(request, timeout=12) as response:
+        return ET.fromstring(response.read())
+
+
+def _cached(key: str, lifetime: timedelta, fetch):
+    now = datetime.now(timezone.utc)
+    cached = _cache.get(key)
+    if cached and cached[0] > now:
+        return cached[1]
+    result = fetch()
+    _cache[key] = (now + lifetime, result)
+    return result
+
+
+def _countries() -> list[dict]:
+    payload = _get_json(WORLD_BANK_URL, {"format": "json", "per_page": "400"})
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+        raise ValueError("Invalid World Bank response")
+    countries = []
+    for item in payload[1]:
+        try:
+            if item["region"]["id"] == "NA":
+                continue  # World Bank aggregate, not a country
+            countries.append({
+                "code": item["id"], "name": item["name"],
+                "lat": float(item["latitude"]), "lng": float(item["longitude"]),
+                "region": {"LCN": "Americas", "NAC": "Americas", "ECS": "Europe & Central Asia", "SSF": "Sub-Saharan Africa", "EAS": "East Asia & Pacific", "SAS": "South Asia", "MEA": "Middle East & North Africa"}.get(item["region"]["id"], "Other"),
+            })
+        except (KeyError, TypeError, ValueError):
+            continue
+    return countries
+
+
+def _reports_from_payload(payload: object, countries: list[dict]) -> list[dict]:
+    by_code = {country["code"]: country for country in countries}
+    if not isinstance(payload, dict) or not isinstance(payload.get("value"), list):
+        raise ValueError("Invalid WHO Disease Outbreak News response")
+    reports = []
+    for item in payload["value"]:
+        if not isinstance(item, dict):
+            continue
+        title = item.get("Title") or item.get("OverrideTitle") or ""
+        # DON titles commonly end in a country name; use whole-token matching.
+        country = next((entry for entry in by_code.values()
+                        if re.search(rf"(?<![A-Za-z]){re.escape(entry['name'])}(?![A-Za-z])", title, re.I)), None)
+        published = item.get("PublicationDateAndTime") or item.get("PublicationDate")
+        slug = item.get("UrlName")
+        url = f"{WHO_REPORTS_URL}/item/{slug}" if slug else item.get("ItemDefaultUrl")
+        if not country or not published or not url or not title:
+            continue
+        reports.append({
+            "id": str(item.get("Id", url)), "title": title, "url": url,
+            "source": "World Health Organization", "published": published, "country": country["name"],
+            "activity_status": "unknown", "status_checked": None,
+            "code": country["code"], "region": country["region"], "lat": country["lat"], "lng": country["lng"],
+        })
+    return reports
+
+
+def _reports(countries: list[dict]) -> list[dict]:
+    payload = _get_json(WHO_DON_URL, {"$top": "100", "$orderby": "PublicationDateAndTime desc"})
+    return _reports_from_payload(payload, countries)
+
+
+def _cdc_reports(countries: list[dict]) -> list[dict]:
+    """Normalize CDC's current US outbreak RSS feed; CDC outbreak list is US-focused."""
+    usa = next((country for country in countries if country["code"] == "USA"), None)
+    if not usa:
+        return []
+    root = _get_xml(CDC_OUTBREAKS_URL)
+    entries = []
+    for item in root.findall(".//item"):
+        title = item.findtext("title")
+        link = item.findtext("link")
+        published = item.findtext("pubDate")
+        guid = item.findtext("guid") or link
+        if not title or not link or not published:
+            continue
+        entries.append({"id": f"cdc-{guid}", "title": title, "url": link,
+                        "source": "CDC", "published": published, "country": usa["name"],
+                        "activity_status": "listed_by_source", "status_checked": datetime.now(timezone.utc).isoformat(),
+                        "code": usa["code"], "region": usa["region"], "lat": usa["lat"], "lng": usa["lng"]})
+    return entries
+
+
+def _cdc_travel_reports(countries: list[dict]) -> list[dict]:
+    """Normalize CDC travel notices, which explicitly cover current travel health risks."""
+    root = _get_xml(CDC_TRAVEL_URL)
+    entries = []
+    for item in root.findall(".//item"):
+        title, link, published = item.findtext("title"), item.findtext("link"), item.findtext("pubDate")
+        if not title or not link or not published:
+            continue
+        for country in countries:
+            if country["code"] == "USA":
+                continue
+            if not re.search(rf"(?<![A-Za-z]){re.escape(country['name'])}(?![A-Za-z])", title, re.I):
+                continue
+            entries.append({"id": f"cdc-thn-{link}", "title": title, "url": link,
+                            "source": "CDC Travel Health Notice", "published": published,
+                            "country": country["name"], "code": country["code"], "region": country["region"],
+                            "lat": country["lat"], "lng": country["lng"], "activity_status": "listed_by_source",
+                            "status_checked": datetime.now(timezone.utc).isoformat()})
+    return entries
+
+
+def _same_event_title(left: str, right: str, country: str = "") -> bool:
+    ignored = {"disease", "virus", "outbreak", "in", "the", "and", "of", "for", "cdc", "health", "notice", "global"}
+    ignored.add(country.lower())
+    words = lambda text: {word.lower() for word in re.findall(r"[A-Za-z]{4,}", text) if word.lower() not in ignored}
+    return bool(words(left) & words(right))
+
+
+def _indicators(countries: list[dict]) -> list[dict]:
+    """Latest available life expectancy value for each mapped country."""
+    payload = _get_json(f"{WORLD_BANK_URL}/all/indicator/SP.DYN.LE00.IN", {"format": "json", "per_page": "400", "mrv": "1"})
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+        raise ValueError("Invalid World Bank indicator response")
+    by_code = {country["code"]: country for country in countries}
+    result = []
+    for item in payload[1]:
+        country = by_code.get(item.get("countryiso3code")) if isinstance(item, dict) else None
+        if not country or not isinstance(item.get("value"), (int, float)) or not item.get("date"):
+            continue
+        result.append({"code": country["code"], "country": country["name"], "region": country["region"],
+                       "value": round(item["value"], 1), "year": item["date"],
+                       "url": f"https://data.worldbank.org/indicator/SP.DYN.LE00.IN?locations={country['code']}"})
+    return result
+
+
+@router.get("/reports")
+def list_reports() -> dict:
+    # Keep indicators and notices independently available when an upstream is down.
+    try:
+        countries = _cached("countries", timedelta(days=1), _countries)
+        country_status = "live"
+    except (OSError, ValueError, json.JSONDecodeError):
+        countries = _offline_countries()
+        country_status = "unavailable"
+    try:
+        indicators = _cached("indicators", timedelta(days=1), lambda: _indicators(countries))
+        indicator_status = "live"
+    except (OSError, ValueError, json.JSONDecodeError):
+        indicators = []
+        indicator_status = "unavailable"
+    try:
+        reports = _cached("who-don-reports", timedelta(hours=6), lambda: _reports(countries))
+        report_status = "live"
+    except (OSError, ValueError, json.JSONDecodeError):
+        reports = []
+        report_status = "unavailable"
+    try:
+        cdc_reports = _cached("cdc-outbreak-reports", timedelta(hours=6), lambda: _cdc_reports(countries))
+        cdc_status = "live"
+    except (OSError, ValueError, ET.ParseError):
+        cdc_reports = []
+        cdc_status = "unavailable"
+    try:
+        travel_reports = _cached("cdc-travel-notices", timedelta(hours=6), lambda: _cdc_travel_reports(countries))
+        travel_status = "live"
+    except (OSError, ValueError, ET.ParseError):
+        travel_reports = []
+        travel_status = "unavailable"
+    # Cross-source matches require the same country and at least one disease-specific title term.
+    for who_report in reports:
+        matches = [notice for notice in travel_reports if notice["code"] == who_report["code"]
+                   and _same_event_title(who_report["title"], notice["title"], who_report["country"])]
+        if matches:
+            who_report["corroborated_by"] = "CDC Travel Health Notice"
+            who_report["corroborating_url"] = matches[0]["url"]
+            who_report["activity_status"] = "listed_by_multiple_sources"
+            who_report["status_checked"] = matches[0]["status_checked"]
+    reports = sorted([*reports, *cdc_reports, *travel_reports], key=lambda report: report["published"], reverse=True)
+    statuses = (country_status, indicator_status, report_status, cdc_status, travel_status)
+    overall_status = "live" if all(status == "live" for status in statuses) else "partial"
+    return {"status": overall_status, "countries": countries, "country_status": country_status,
+            "indicators": indicators, "indicator_status": indicator_status,
+            "reports": reports, "report_status": report_status, "cdc_status": cdc_status,
+            "travel_status": travel_status}
