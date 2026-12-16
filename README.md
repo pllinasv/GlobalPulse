@@ -61,10 +61,12 @@ pnpm dev
 
 Open http://localhost:3000. The backend runs at http://127.0.0.1:8000, and its interactive API documentation is at http://127.0.0.1:8000/docs. The frontend proxies `/api/*` to the backend, so http://localhost:3000/api/health reaches the health endpoint. Set `BACKEND_URL` in `frontend/.env.local` if the backend is hosted elsewhere, then restart Next.js.
 
-## Planned development
+## Next steps for development
 
-1. Build the map, country selection, and report feed.
-2. Integrate and normalize country metadata and ReliefWeb reports in the backend.
-3. Add source attribution, publication dates, and filters.
-4. Implement a transparent, fictional outbreak simulation with a retro 2D game interface, map, and timeline.
-5. Add scenario comparison and refine the interface.
+The health report map and global events feed are in place. Continue development in these areas:
+
+1. **Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
+2. **Build the outbreak simulator** — create a fictional, educational scenario with a map, timeline, configurable transmission and response assumptions, and controls to pause, advance, or reset the simulation. Explain the model and its limitations in the interface. Do not present its output as a real outbreak forecast or medical advice.
+3. **Build a forest-fire simulator** — create a separate fictional scenario on a grid or map where fire can spread between fuel cells. Let users adjust wind, fuel dryness, terrain, and response actions; show how those assumptions affect the simulated spread over time. Clearly state that the simplified simulation is for exploration and is not a wildfire prediction or emergency guidance.
+4. **Compare and save scenarios** — allow users to compare outbreak or fire scenarios and their assumptions without mixing simulated results with live reports or hazard observations.
+5. **Improve accessibility and small-screen layouts** across the maps, data panels, and both simulators.
