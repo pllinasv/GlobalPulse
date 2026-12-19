@@ -100,3 +100,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 }
 @media (max-width: 450px) { .dock-heading p { display: none; } .dock-controls { flex-direction: column-reverse; align-items: flex-end; gap: 2px; } .dock-search { width: 155px; } .report-row { flex-basis: 185px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+.sim-link { margin-left:auto; background:var(--accent); color:#10241d; border-radius:4px; padding:9px 14px; text-decoration:none; font-size:13px; font-weight:700; }
+.sim-link:hover { background:#e2ffac }
+.sim-link + .about-button { margin-left:0 }
+@media(max-width:760px){.masthead{gap:8px}.sim-link{padding:9px;font-size:12px}.identity{gap:5px}}
+@media(max-width:390px){.masthead .identity-pulse{display:none}.masthead{padding:0 8px}}

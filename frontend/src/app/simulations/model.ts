@@ -1,0 +1,85 @@
+export const width = 64,
+  height = 38,
+  limit = 60;
+export const defaults = {
+  outbreak: { Transmission: 55, "Contact reduction": 15, "Recovery time": 5 },
+  wildfire: {
+    Dryness: 70,
+    "Eastward wind": 35,
+    "Uphill slope": 20,
+    Suppression: 10,
+  },
+};
+export type Mode = keyof typeof defaults;
+export type Settings = Record<string, number>;
+export function noise(i: number, t = 0) {
+  const n = Math.sin(i * 37.31 + t * 17.53) * 43758.5453;
+  return n - Math.floor(n);
+}
+export const terrain = Array.from({ length: width * height }, (_, i) => {
+  const x = i % width,
+    y = Math.floor(i / width);
+  const coast =
+    Math.hypot((x - 32) / 28, (y - 19) / 16) +
+    0.09 * Math.sin(x * 0.48 + y * 0.2) +
+    0.08 * Math.cos(y * 0.68 - x * 0.18) +
+    noise(i) * 0.055;
+  const land = coast < 1 && Math.hypot(x - 43, (y - 15) * 1.5) > 3.6;
+  const slope = Math.sin(x * 0.18) + Math.cos(y * 0.31);
+  const neighbors: number[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      if (
+        (dx || dy) &&
+        x + dx >= 0 &&
+        x + dx < width &&
+        y + dy >= 0 &&
+        y + dy < height
+      )
+        neighbors.push(i + dx + dy * width);
+    }
+  return { x, y, land, slope, neighbors };
+});
+// Positive values count down active turns. -1 is recovered or burned.
+export function simulate(mode: Mode, settings: Settings) {
+  const fire = mode === "wildfire";
+  const duration = fire ? 3 : settings["Recovery time"];
+  let cells = terrain.map(({ x, y, land }) =>
+    land && Math.hypot(x - 29, y - 19) <= 1 ? duration : 0,
+  );
+  const frames = [];
+  for (let t = 0; t <= limit; t++) {
+    let active = 0,
+      finished = 0,
+      untouched = 0;
+    cells.forEach((v, i) => {
+      if (!terrain[i].land) return;
+      if (v > 0) active++;
+      else if (v < 0) finished++;
+      else untouched++;
+    });
+    frames.push({ cells, active, finished, untouched });
+    if (!active) break;
+    const next = cells.slice();
+    cells.forEach((v, i) => {
+      if (v <= 0) return;
+      next[i] = v === 1 ? -1 : v - 1;
+      const origin = terrain[i];
+      for (const j of origin.neighbors) {
+        const target = terrain[j];
+        if (!target.land || next[j] !== 0) continue;
+        const chance = fire
+          ? ((0.32 * settings.Dryness) / 100) *
+            (1 - settings.Suppression / 100) *
+            (1 + ((target.x - origin.x) * settings["Eastward wind"]) / 100) *
+            (1 +
+              ((target.slope - origin.slope) * settings["Uphill slope"]) / 50)
+          : ((0.23 * settings.Transmission) / 100) *
+            (1 - settings["Contact reduction"] / 100);
+        if (noise(i * terrain.length + j, t) < chance) next[j] = duration;
+      }
+    });
+    cells = next;
+  }
+  return frames;
+}
