@@ -77,3 +77,11 @@ These are uncalibrated educational rules. They cannot forecast real outbreaks or
 **Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
 
 Improve accessibility and small-screen layouts across the maps and data panels.
+
+## Explorer preview
+
+Open `/preview` for the vector atlas. Use the wheel, pinch, double-click or the zoom buttons to magnify the map. Drag to pan. With the map focused, use the arrow keys to pan, + and − to zoom and Home to reset.
+
+Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
+
+The map uses Natural Earth boundaries at 1:50 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.

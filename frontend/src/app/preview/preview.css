@@ -1,0 +1,329 @@
+.nova {
+  --accent: #78cfff;
+  --line: #223047;
+  --muted: #9daec6;
+  background: #050914;
+  color: #f2f6ff;
+  min-height: 100dvh;
+  font:
+    14px "DM Sans",
+    system-ui,
+    sans-serif;
+}
+.nova button,
+.nova a,
+.nova select {
+  transition:
+    background 0.16s,
+    color 0.16s;
+  cursor: pointer;
+}
+.nova-header,
+.nova-header strong,
+.nova-header span,
+.nova nav,
+.nova button,
+.feed-head,
+.query,
+.filterline,
+.filterline label,
+.feed h2,
+.feed a,
+.sky p,
+.nova-modes {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.nova-header {
+  height: 74px;
+  padding: 0 3vw;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  background: #090f1d;
+}
+.nova-header strong {
+  font:
+    750 22px Manrope,
+    sans-serif;
+  letter-spacing: -0.9px;
+}
+.nova-header strong svg,
+.feed h2 svg {
+  color: var(--accent);
+}
+.nova-header span {
+  color: #81e7c9;
+  font-size: 13px;
+  width: 153px;
+  justify-content: flex-end;
+}
+.nova-header nav,
+.nova-modes {
+  background: #101929;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 14px;
+  gap: 3px;
+}
+.nova-header button,
+.explore button,
+.nova-modes button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  padding: 0;
+  font: inherit;
+}
+.nova-header button,
+.nova-modes button {
+  padding: 10px 19px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+.nova-header button[aria-pressed="true"],
+.nova-modes button[aria-pressed="true"] {
+  color: #ceebff;
+  background: #213957;
+  box-shadow: inset 0 0 0 1px #355478;
+}
+.nova button:hover,
+.nova a:hover {
+  color: white;
+}
+.sky {
+  position: relative;
+}
+.sky i,
+.stream i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.feed-head button {
+  padding: 11px;
+  border: 1px solid #2b3a51;
+  background: #10192ae6;
+  color: #c5d5ef;
+  border-radius: 12px;
+}
+
+.feed-head button:hover {
+  background: #253958;
+}
+.feed {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0b1221;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  padding: 18px 22px 0;
+  box-shadow: 0 12px 35px #02071144;
+}
+.feed-head,
+.filterline {
+  justify-content: space-between;
+}
+.feed h2 {
+  font:
+    700 21px Manrope,
+    sans-serif;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+.feed nav {
+  gap: 20px;
+  margin: 8px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.feed nav button {
+  border-bottom: 2px solid transparent;
+  padding: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.feed nav button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.query {
+  border: 1px solid #293953;
+  background: #101b2c;
+  padding: 0 13px;
+  border-radius: 12px;
+  color: var(--muted);
+}
+.query input {
+  padding: 12px 0;
+  background: none;
+  color: white;
+  border: 0;
+  width: 100%;
+  font-size: 13px;
+  outline: none;
+}
+.query:focus-within {
+  border-color: var(--accent);
+}
+.query input::placeholder {
+  color: #95a7c0;
+}
+.filterline {
+  font-size: 13px;
+  color: var(--muted);
+  padding: 17px 0 12px;
+}
+.filterline label {
+  position: relative;
+  color: #d4dfef;
+}
+.filterline select {
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  padding-right: 18px;
+  max-width: 205px;
+  text-overflow: ellipsis;
+}
+.filterline svg {
+  pointer-events: none;
+}
+.filterline label svg {
+  position: absolute;
+  right: 0;
+}
+.stream {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2b405b transparent;
+  flex: 1;
+}
+.stream article {
+  border-top: 1px solid var(--line);
+  padding: 17px 4px 17px 0;
+}
+.stream article button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: #b9c9e2;
+}
+.stream article button:disabled {
+  cursor: default;
+}
+.stream article span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.stream time {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.stream b {
+  display: block;
+  font:
+    600 16px/1.45 "DM Sans",
+    sans-serif;
+  letter-spacing: -0.2px;
+  margin: 7px 0;
+  color: #f1f5ff;
+}
+.stream button:enabled:hover b {
+  color: var(--accent);
+}
+.stream a {
+  color: var(--accent);
+  width: fit-content;
+  font-size: 12px;
+  text-decoration: none;
+  gap: 4px;
+}
+.nova-modes {
+  width: fit-content;
+  margin-top: 22px;
+}
+.nova .workspace {
+  background: #0b1425;
+  border-color: var(--line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.nova .lab aside,
+.nova .lab dl,
+.nova .lab td,
+.nova .lab th {
+  border-color: var(--line);
+}
+.nova .lab p {
+  color: var(--muted);
+}
+.nova .lab button:not([aria-pressed]):not(.primary),
+.nova .lab select {
+  background: #19283e;
+  border-color: #364964;
+  border-radius: 10px;
+}
+.nova .lab .primary {
+  border-radius: 10px;
+}
+.nova .lab .island {
+  background: #103d4a;
+  filter: hue-rotate(20deg);
+}
+.nova .lab .island canvas {
+  filter: hue-rotate(-20deg);
+}
+@media (max-width: 850px) {
+  .nova-header {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 14px 5vw;
+  }
+  .nova-header strong {
+    font-size: 19px;
+  }
+  .nova-header span {
+    width: auto;
+  }
+  .nova-header nav {
+    order: 3;
+    width: 100%;
+  }
+  .nova-header button {
+    justify-content: center;
+    flex: 1;
+    padding: 9px;
+  }
+  .feed {
+    height: 78svh;
+    min-height: 490px;
+    padding: 14px 16px 0;
+  }
+  .feed nav {
+    gap: 15px;
+  }
+  .feed nav button {
+    font-size: 12px;
+  }
+}
+.nova .stream button:focus-visible {
+  outline-offset: -2px;
+}
+.nova .sky h1 {
+  max-width: min(60vw, 600px);
+  text-wrap: balance;
+}
+.nova .stream article {
+  overflow-wrap: anywhere;
+}

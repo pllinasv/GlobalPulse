@@ -1,0 +1,615 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Activity,
+  Globe2,
+  Orbit,
+  FlaskConical,
+  ArrowUpRight,
+  Search,
+  X,
+  Radio,
+  Flame,
+  Bug,
+  ChevronDown,
+  RotateCw,
+} from "lucide-react";
+import Scenario from "../simulations/Scenario";
+import type { Mode } from "../simulations/model";
+import dynamic from "next/dynamic";
+import { type Point, rankColor } from "./locations";
+const NetworkMap = dynamic(() => import("./Network"), {
+  ssr: false,
+  loading: () => <div className="network">Loading atlas…</div>,
+});
+import { Maximize2, Minimize2, Play, Pause, ChevronRight } from "lucide-react";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "./preview.css";
+import "./network.css";
+
+type Entry = {
+  title: string;
+  source: string;
+  url: string;
+  country: string;
+  published?: string;
+  region?: string;
+  lat?: number;
+  lng?: number;
+};
+type Reports = {
+  reports: Entry[];
+  countries: (Point & { name: string; code: string })[];
+  indicators: {
+    code: string;
+    country: string;
+    value: number;
+    year: string;
+    url: string;
+    region: string;
+  }[];
+  report_status: string;
+  indicator_status: string;
+};
+type Events = {
+  news: Entry[];
+  earthquakes: Entry[];
+  disasters: Entry[];
+  status: Record<string, string>;
+};
+const tabs = ["Outbreaks", "Life expectancy", "Events"];
+const colors = ["#ff9663", "#5ce8d1", "#f2ca59"];
+function useFeed<T>(url: string, retry: number) {
+  const [data, set] = useState<T>();
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fail(false);
+    fetch(url, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then(set)
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => controller.abort();
+  }, [url, retry]);
+  return { data, error };
+}
+function toDate(raw?: string) {
+  if (!raw) return new Date(NaN);
+  const date = new Date(
+    raw.replace(
+      /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+      "$1-$2-$3T$4:$5:$6Z",
+    ),
+  );
+  return date;
+}
+function formatDate(raw?: string) {
+  const date = toDate(raw);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      });
+}
+export default function Preview() {
+  const [lab, setLab] = useState(false);
+  const [mode, setMode] = useState<Mode>("outbreak");
+  const [retry, refresh] = useState(0);
+  const health = useFeed<Reports>("/api/reports", retry);
+  const events = useFeed<Events>("/api/events", retry);
+  const [tab, setTab] = useState(0);
+  const [query, search] = useState("");
+  const [region, filter] = useState("");
+  const [focus, select] = useState<Point | null>(null);
+  const feed = tab === 2 ? events : health;
+  const records = useMemo<Entry[]>(() => {
+    const data = health.data;
+    if (tab === 2) {
+      const e = events.data;
+      return e
+        ? [...e.disasters, ...e.earthquakes, ...e.news].map((item) => ({
+            ...item,
+            country: item.country || item.source,
+          }))
+        : [];
+    }
+    if (!data) return [];
+    if (!tab) return data.reports;
+    return data.indicators.map((i) => {
+      const p = data.countries.find((c) => c.code === i.code);
+      return {
+        ...i,
+        lat: p?.lat,
+        lng: p?.lng,
+        title: i.value + " years at birth",
+        published: i.year,
+        source: "World Bank",
+      };
+    });
+  }, [tab, health.data, events.data]);
+  const [drawer, open] = useState(false);
+  const [expanded, expand] = useState(false);
+  const [playing, play] = useState(false);
+  const [step, seek] = useState<number | null>(null);
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        if (drawer) {
+          open(false);
+          select(null);
+        } else expand(false);
+      }
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [drawer]);
+  const [clock, tick] = useState("");
+  useEffect(() => {
+    function update() {
+      tick(new Date().toISOString().slice(11, 19) + " UTC");
+    }
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const dates = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          records
+            .map((r) => toDate(r.published).getTime())
+            .filter(Number.isFinite),
+        ),
+      ).sort((a, b) => a - b),
+    [records],
+  );
+  const last = Math.max(0, dates.length - 1);
+  const index = Math.min(step ?? last, last);
+  useEffect(() => {
+    if (!playing) return;
+    if (index >= last) {
+      play(false);
+      return;
+    }
+    const timer = setTimeout(() => seek(index + 1), 450);
+    return () => clearTimeout(timer);
+  }, [index, last, playing]);
+  const matches = useMemo(
+    () =>
+      records.filter(
+        (r) =>
+          (index === last || toDate(r.published).getTime() <= dates[index]) &&
+          (!region || r.region === region) &&
+          [r.title, r.country, r.source, r.region]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+      ),
+    [records, query, region, index, last, dates],
+  );
+  const points = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          matches
+            .filter(
+              (r): r is Entry & Point =>
+                typeof r.lat === "number" && typeof r.lng === "number",
+            )
+            .map((r) => [r.country + r.lat + "," + r.lng, r]),
+        ).values(),
+      ),
+    [matches],
+  );
+  const list = matches.filter(
+    (r) =>
+      !focus ||
+      (focus.country === r.country &&
+        focus.lat === r.lat &&
+        focus.lng === r.lng),
+  );
+  const unavailable =
+    tab === 2
+      ? Object.values(events.data?.status ?? {}).includes("unavailable")
+      : Object.entries(health.data ?? {}).some(
+          ([k, v]) =>
+            v === "unavailable" &&
+            (tab === 1 ? k === "indicator_status" : k !== "indicator_status"),
+        );
+  const grouped = new Map<string, number>();
+  for (const item of matches) {
+    const name = item.country;
+    grouped.set(name, (grouped.get(name) || 0) + 1);
+  }
+  const ranked = Array.from(grouped).sort((a, b) => b[1] - a[1]);
+  const top = ranked.slice(0, 6);
+  const sources = Array.from(new Set(matches.map((m) => m.source)));
+  function choose(p: Point | null) {
+    select(p);
+    open(!!p);
+    play(false);
+  }
+  function reset(t: number) {
+    play(false);
+    seek(null);
+    open(false);
+    select(null);
+    filter("");
+    search("");
+    setTab(t);
+  }
+  return (
+    <main className="nova">
+      <header className="nova-header">
+        <strong>
+          <Orbit size={24} />
+          GlobalPulse
+        </strong>
+        <nav>
+          {[Globe2, FlaskConical].map((Icon, i) => (
+            <button
+              key={i}
+              aria-pressed={lab === !!i}
+              onClick={() => {
+                play(false);
+                setLab(!!i);
+              }}
+            >
+              <Icon size={17} />
+              {i ? "Simulations" : "Explorer"}
+            </button>
+          ))}
+        </nav>
+        <span>
+          <Radio size={16} />
+          {clock} ·
+          {lab
+            ? "Sandbox"
+            : feed.error
+              ? "Offline"
+              : !feed.data
+                ? "Connecting"
+                : unavailable
+                  ? "Partial data"
+                  : "Connected"}
+        </span>
+      </header>
+      {lab ? (
+        <div className="lab">
+          <div className="nova-modes">
+            {[Bug, Flame].map((Icon, i) => (
+              <button
+                key={i}
+                aria-pressed={(mode === "wildfire") === !!i}
+                onClick={() => setMode(i ? "wildfire" : "outbreak")}
+              >
+                <Icon size={16} />
+                {i ? "Forest fire" : "Outbreak"}
+              </button>
+            ))}
+          </div>
+          <Scenario key={mode} mode={mode} />
+        </div>
+      ) : (
+        <div className="explore">
+          <section className={expanded ? "sky expanded" : "sky"}>
+            <NetworkMap
+              tab={tab}
+              items={matches}
+              points={points}
+              ranks={ranked.map(([name]) => name)}
+              choose={choose}
+            />
+            <div className="layers">
+              {tabs.map((name, i) => (
+                <button
+                  key={i}
+                  aria-pressed={tab === i}
+                  onClick={() => reset(i)}
+                >
+                  {name}
+                </button>
+              ))}
+              <button
+                title={expanded ? "Show statistics" : "Expand map"}
+                aria-label={expanded ? "Show statistics" : "Expand map"}
+                onClick={() => expand(!expanded)}
+              >
+                {expanded ? <Minimize2 /> : <Maximize2 />}
+              </button>
+            </div>
+            <div className="metrics">
+              <h1>
+                {["Outbreak notices", "Life expectancy", "World events"][tab]}
+              </h1>
+              <p>
+                {dates.length
+                  ? "[" +
+                    (tab === 1
+                      ? new Date(dates[0]).getUTCFullYear()
+                      : formatDate(new Date(dates[0]).toISOString())) +
+                    " — " +
+                    (tab === 1
+                      ? new Date(dates[index]).getUTCFullYear()
+                      : formatDate(new Date(dates[index]).toISOString())) +
+                    "]"
+                  : feed.error
+                    ? "Feed unavailable"
+                    : "Loading…"}
+              </p>
+              <div className="big">
+                <small>
+                  {["Total notices", "Country estimates", "Total events"][tab]}
+                </small>
+                <b>
+                  {feed.data ? matches.length.toLocaleString("en-US") : "—"}
+                </b>
+                <p>
+                  {points.length} mapped · {sources.length}{" "}
+                  {sources.length === 1 ? "source" : "sources"}
+                </p>
+              </div>
+              <small>
+                {tab === 1
+                  ? "Countries"
+                  : tab === 0
+                    ? "Top countries by notices"
+                    : "Locations by events"}
+              </small>
+              <div className="country-rank">
+                {top.map(([name, total], i) => {
+                  const r = matches.find((r) => r.country === name);
+                  return (
+                    <button
+                      key={name}
+                      onClick={() => {
+                        const point = points.find((p) => p.country === name);
+                        if (point) choose(point);
+                        else {
+                          open(true);
+                          play(false);
+                          search(name);
+                        }
+                      }}
+                    >
+                      <i style={{ background: rankColor(i) }} />
+                      <span>{name}</span>
+                      <b>
+                        {tab === 1 ? r?.title.split(" ")[0] + " yr" : total}
+                      </b>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                className="records"
+                onClick={() => {
+                  open(true);
+                  play(false);
+                }}
+              >
+                <Search size={16} />
+                Search records
+                <ArrowUpRight size={16} />
+              </button>
+            </div>
+            <div className="history">
+              <div>
+                {dates.length
+                  ? index === last
+                    ? "All records"
+                    : "Published through"
+                  : "Publication timeline"}{" "}
+                <b>
+                  {dates.length
+                    ? tab === 1
+                      ? new Date(dates[index]).getUTCFullYear()
+                      : formatDate(new Date(dates[index]).toISOString())
+                    : ""}
+                </b>
+              </div>
+              <button
+                aria-label={playing ? "Pause timeline" : "Play timeline"}
+                disabled={!last}
+                onClick={() => {
+                  if (index === last) seek(0);
+                  play(!playing);
+                  select(null);
+                }}
+              >
+                {playing ? <Pause /> : <Play />}
+              </button>
+              <input
+                aria-label="Publication timeline"
+                type="range"
+                min="0"
+                max={last}
+                disabled={!last}
+                value={index}
+                onChange={(e) => {
+                  play(false);
+                  seek(+e.target.value);
+                  select(null);
+                }}
+              />
+              <button
+                aria-label="Latest"
+                onClick={() => {
+                  play(false);
+                  seek(null);
+                }}
+              >
+                <ChevronRight />
+              </button>
+            </div>
+            {(query || region) && (
+              <button className="clear-map" onClick={() => reset(tab)}>
+                {query || region}
+                <X size={14} />
+              </button>
+            )}
+          </section>
+          {drawer && (
+            <>
+              <button
+                className="shade"
+                aria-label="Dismiss"
+                onClick={() => choose(null)}
+              />
+              <aside
+                className="feed"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") choose(null);
+                }}
+              >
+                <button
+                  className="close-feed"
+                  aria-label="Close feed"
+                  onClick={() => choose(null)}
+                >
+                  <X />
+                </button>
+                <div className="feed-head">
+                  <h2>
+                    <Activity size={21} />
+                    Activity feed
+                  </h2>
+                  <button
+                    title="Refresh data"
+                    aria-label="Refresh data"
+                    onClick={() => {
+                      select(null);
+                      refresh((n) => n + 1);
+                    }}
+                  >
+                    <RotateCw size={17} />
+                  </button>
+                </div>
+                <nav>
+                  {tabs.map((t, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={tab === i}
+                      onClick={() => {
+                        reset(i);
+                        open(true);
+                      }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </nav>
+                <div className="query">
+                  <Search size={17} />
+                  <input
+                    aria-label="Search"
+                    autoFocus
+                    placeholder="Search countries, topics or sources"
+                    value={query}
+                    onChange={(e) => {
+                      select(null);
+                      search(e.target.value);
+                    }}
+                  />
+                  {query && (
+                    <button
+                      aria-label="Clear search"
+                      onClick={() => {
+                        select(null);
+                        search("");
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+                <div className="filterline">
+                  {focus ? (
+                    <button onClick={() => select(null)}>
+                      {focus.country}
+                      <X size={15} />
+                    </button>
+                  ) : tab !== 2 ? (
+                    <label>
+                      <select
+                        aria-label="Region"
+                        value={region}
+                        onChange={(e) => filter(e.target.value)}
+                      >
+                        <option value="">All regions</option>
+                        {Array.from(new Set(records.map((r) => r.region)))
+                          .sort()
+                          .map((r) => (
+                            <option key={r}>{r}</option>
+                          ))}
+                      </select>
+                      <ChevronDown size={14} />
+                    </label>
+                  ) : (
+                    <span>Global coverage</span>
+                  )}
+                  <span>{list.length} results</span>
+                </div>
+                {unavailable && <small>Some sources are unavailable.</small>}
+                <div
+                  className="stream"
+                  key={tab + query + region + focus?.country}
+                >
+                  {feed.error ? (
+                    <p>Couldn’t refresh data. Try again.</p>
+                  ) : !feed.data ? (
+                    <p>Loading sources…</p>
+                  ) : !list.length ? (
+                    <p>
+                      No results.{" "}
+                      <button onClick={() => reset(tab)}>Clear filters</button>
+                    </p>
+                  ) : null}
+                  {list.map((r, i) => {
+                    const p = points.find(
+                      (p) =>
+                        p.country === r.country &&
+                        p.lat === r.lat &&
+                        p.lng === r.lng,
+                    );
+                    const date =
+                      tab === 1 ? r.published : formatDate(r.published);
+                    return (
+                      <article key={r.url + i}>
+                        <button disabled={!p} onClick={() => select(p ?? null)}>
+                          <span>
+                            <i style={{ background: colors[tab] }} />
+                            {r.country}
+                            <time>{date}</time>
+                          </span>
+                          <b>{r.title}</b>
+                        </button>
+                        <a
+                          href={r.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {r.source}
+                          <ArrowUpRight size={14} />
+                        </a>
+                      </article>
+                    );
+                  })}
+                </div>
+              </aside>
+            </>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}
