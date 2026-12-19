@@ -652,3 +652,12 @@
 .country-history details div {
   padding: 4px;
 }
+.nova .lab .primary,
+.nova .lab .trend button[aria-pressed="true"] {
+  color: #071318;
+  background: var(--accent);
+}
+.nova .lab .trend-head > div {
+  display: flex;
+  gap: 4px;
+}
