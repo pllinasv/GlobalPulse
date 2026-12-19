@@ -11,7 +11,7 @@ The simulator is for education and exploration. Its outputs are hypothetical, de
 
 ## Data sources
 
-- The interactive map uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/) through Leaflet. `frontend/public/world-land.svg` is a local fallback generated from [Natural Earth 1:110m land data](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), so geography remains visible if tiles fail to load. Review the tile usage policy before production deployment.
+- The classic map at `/classic` uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/) through Leaflet. `frontend/public/world-land.svg` is a local fallback generated from [Natural Earth 1:110m land data](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), so geography remains visible if tiles fail to load. Review the tile usage policy before production deployment.
 - [WHO Disease Outbreak News](https://www.who.int/emergencies/disease-outbreak-news) — official outbreak notices, queried through WHO's public JSON endpoint. No API key or app name is required. Notices without a country name recognizable in the title are omitted from the country map.
 - [CDC Outbreaks RSS](https://www.cdc.gov/outbreaks/) — current outbreaks covered by CDC. This feed is US-focused, so its entries are mapped to the United States.
 - [CDC Travel Health Notices RSS](https://wwwnc.cdc.gov/travel/page/rss) — current destination health notices, including disease outbreaks and other travel risks. WHO notices are marked as corroborated only when the country and a disease-specific title term also match a CDC travel notice.
@@ -78,9 +78,9 @@ These are uncalibrated educational rules. They cannot forecast real outbreaks or
 
 Improve accessibility and small-screen layouts across the maps and data panels.
 
-## Explorer preview
+## Map explorer
 
-Open `/preview` for the vector atlas. Use the wheel, pinch, double-click or the zoom buttons to magnify the map. Drag to pan. With the map focused, use the arrow keys to pan, + and − to zoom and Home to reset.
+The vector atlas opens at `/`. The previous `/preview` link still works. Visit `/classic` for the Leaflet map. Use the wheel, pinch, double-click or the zoom buttons to magnify the map. Drag to pan. With the map focused, use the arrow keys to pan, + and − to zoom and Home to reset.
 
 Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
 
