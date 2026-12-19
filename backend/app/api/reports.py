@@ -267,3 +267,34 @@ def list_reports() -> dict:
             "indicators": indicators, "indicator_status": indicator_status,
             "reports": reports, "report_status": report_status, "cdc_status": cdc_status,
             "travel_status": travel_status}
+
+
+def _life_expectancy_history(code: str) -> list[dict]:
+    payload = _get_json(f"{WORLD_BANK_URL}/{code}/indicator/SP.DYN.LE00.IN",
+                        {"format": "json", "per_page": "100"})
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+        raise ValueError("Invalid World Bank history")
+    years = {}
+    for item in payload[1]:
+        if not isinstance(item, dict) or item.get("countryiso3code") != code:
+            continue
+        value = item.get("value")
+        year = str(item.get("date"))
+        if isinstance(value, (int, float)) and re.fullmatch(r"[0-9]{4}", year):
+            years[year] = round(value, 1)
+    return [{"year": year, "value": years[year]} for year in sorted(years)]
+
+
+@router.get("/reports/{code}/history")
+def country_history(code: str) -> dict:
+    if not re.fullmatch(r"[A-Z]{3}", code):
+        raise HTTPException(400, "Expected a three-letter country code")
+    try:
+        countries = _cached("countries", timedelta(days=1), _countries)
+        if not any(country["code"] == code for country in countries):
+            raise HTTPException(404, "Country not found")
+        history = _cached(f"life-history-{code}", timedelta(days=1),
+                          lambda: _life_expectancy_history(code))
+    except (OSError, ValueError) as error:
+        raise HTTPException(503, "World Bank history unavailable") from error
+    return {"code": code, "history": history}

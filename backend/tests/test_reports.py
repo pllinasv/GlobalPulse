@@ -64,6 +64,26 @@ class ReportPilotTests(unittest.TestCase):
         other = dict(item, code="SDN")
         self.assertEqual(reports._unique_reports([item, other, newer, item]), [newer, other])
 
+    def test_history_filters_missing_values_and_caches_sorted_years(self):
+        rows = [dict(countryiso3code=c, date=y, value=v) for c, y, v in [
+            ("ESP", "2024", 83.91), ("ESP", "2023", None),
+            ("ESP", "2022", 82.4), ("FRA", "2021", 80)]]
+        with patch.object(reports, "_countries", return_value=[{"code": "ESP"}]), \
+             patch.object(reports, "_get_json", return_value=[{}, rows]) as get:
+            expected = [{"year": "2022", "value": 82.4}, {"year": "2024", "value": 83.9}]
+            self.assertEqual(reports.country_history("ESP")["history"], expected)
+            reports.country_history("ESP")
+            self.assertEqual(get.call_count, 1)
+
+    def test_history_rejects_bad_codes_and_handles_outages(self):
+        with self.assertRaises(reports.HTTPException) as bad:
+            reports.country_history("bad/code")
+        self.assertEqual(bad.exception.status_code, 400)
+        with patch.object(reports, "_countries", side_effect=OSError()), \
+             self.assertRaises(reports.HTTPException) as offline:
+            reports.country_history("ESP")
+        self.assertEqual(offline.exception.status_code, 503)
+
     def test_upstream_indicator_failure_does_not_hide_reports(self):
         countries = [{"code": "ESP", "name": "Spain", "region": "Europe & Central Asia", "lat": 40.4, "lng": -3.7}]
         with patch.object(reports, "_countries", return_value=countries), \
