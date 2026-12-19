@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { defaults, simulate, limit, type Mode, type Settings } from "./model";
+import Trends from "./Trends";
 import Island from "./Island";
 import "./sim.css";
 
@@ -90,10 +91,14 @@ export default function Scenario({ mode }: { mode: Mode }) {
     fire ? "Peak burning" : "Peak infected",
   ];
   const snapshots = useMemo(
-    () => saved.map((run) => results(run, simulate(mode, run.settings))),
+    () =>
+      saved.map((run) => {
+        const history = simulate(mode, run.settings).slice(0, run.turn + 1);
+        return { history, values: results(run, history) };
+      }),
     [saved, mode],
   );
-  const columns = [results(current, frames), ...snapshots];
+  const columns = [results(current, frames), ...snapshots.map((s) => s.values)];
   return (
     <section>
       <div className="lab-title">
@@ -247,6 +252,16 @@ export default function Scenario({ mode }: { mode: Mode }) {
             ? "Remove a run to save another."
             : "Save a snapshot, then change settings to compare outcomes at the same time."}
         </p>
+        <Trends
+          fire={fire}
+          series={[
+            { label: "Current", frames: frames.slice(0, turn + 1) },
+            ...snapshots.map((s, i) => ({
+              label: "Run " + (saved.length - i),
+              frames: s.history,
+            })),
+          ]}
+        />
         {error && <p role="alert">{error}</p>}
         {saved.length > 0 && (
           <div className="table-scroll">
