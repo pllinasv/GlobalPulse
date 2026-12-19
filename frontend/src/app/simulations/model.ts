@@ -83,3 +83,22 @@ export function simulate(mode: Mode, settings: Settings) {
   }
   return frames;
 }
+
+export function demos(mode: Mode): { name: string; settings: Settings }[] {
+  const base = defaults[mode];
+  return mode === "outbreak"
+    ? [
+        {
+          name: "Reduced contact",
+          settings: { ...base, "Contact reduction": 45 },
+        },
+        { name: "Shorter recovery", settings: { ...base, "Recovery time": 3 } },
+      ]
+    : [
+        {
+          name: "Stronger suppression",
+          settings: { ...base, Suppression: 45 },
+        },
+        { name: "Damp forest", settings: { ...base, Dryness: 45 } },
+      ];
+}

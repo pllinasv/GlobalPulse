@@ -298,3 +298,22 @@
   padding-top: 8px;
   font-size: 12px;
 }
+.demo-controls,
+.demo-controls label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.demo-controls {
+  margin-bottom: 16px;
+  justify-content: space-between;
+}
+.lab .demo-controls label {
+  margin: 0;
+}
+.lab .demo-info {
+  border-left: 2px solid var(--accent);
+  padding: 4px 12px;
+  margin: 0 0 16px;
+}

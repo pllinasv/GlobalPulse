@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   simulate,
   defaults,
+  demos,
   limit,
   terrain,
 } from "../src/app/simulations/model.ts";
@@ -29,4 +30,22 @@ for (const [mode, settings] of Object.entries(defaults)) {
     assert.equal(frames.at(-1).finished, 5);
     assert.equal(frames.at(-1).active, 0);
   });
+}
+
+for (const mode of Object.keys(defaults)) {
+  test(
+    mode + " demos isolate a single change and reach the comparison turn",
+    () => {
+      const base = simulate(mode, defaults[mode]);
+      for (const preset of demos(mode)) {
+        const changed = Object.keys(preset.settings).filter(
+          (key) => preset.settings[key] !== defaults[mode][key],
+        );
+        assert.equal(changed.length, 1);
+        const frames = simulate(mode, preset.settings);
+        assert.ok(frames.length > 20);
+        assert.notDeepEqual(frames[20].cells, base[20].cells);
+      }
+    },
+  );
 }
