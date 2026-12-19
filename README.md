@@ -2,10 +2,10 @@
 
 GlobalPulse is a global health monitoring and outbreak simulation app. It brings together a map of health-related reports and an interactive environment for exploring hypothetical disease-spread scenarios and response measures.
 
-The project is being built as two connected experiences:
+The app includes a live map and a separate simulation workspace.
 
 1. **Global health map** — browse recent health and humanitarian reports by country or region, with filters, source links, and publication dates.
-2. **Outbreak simulator** — a retro-inspired 2D game where users run fictional scenarios, advance a timeline, and explore how model inputs and response measures can affect simulated outcomes. A stylized map can show the simulation spreading over time, with a side panel for scenario settings and indicators.
+2. **Outbreak and forest fire simulators** — a retro-inspired 2D game where users run fictional scenarios, advance a timeline, and explore how model inputs and response measures can affect simulated outcomes. A stylized map can show the simulation spreading over time, with a side panel for scenario settings and indicators.
 
 The simulator is for education and exploration. Its outputs are hypothetical, depend on simplified assumptions, and are not forecasts or medical advice.
 
@@ -21,7 +21,7 @@ The endpoint `GET /api/reports` combines World Bank country locations and life e
 
 The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. Results are cached briefly to limit upstream requests. These feeds are not a complete record of everything happening worldwide.
 
-The app should display source attribution and report dates wherever source data is shown. These sources provide reporting and country reference data; the simulator will use its own documented rules and assumptions.
+The app should display source attribution and report dates wherever source data is shown. These sources provide reporting and country reference data; the simulator uses its own documented rules and assumptions.
 
 ## API credentials
 
@@ -61,12 +61,19 @@ pnpm dev
 
 Open http://localhost:3000. The backend runs at http://127.0.0.1:8000, and its interactive API documentation is at http://127.0.0.1:8000/docs. The frontend proxies `/api/*` to the backend, so http://localhost:3000/api/health reaches the health endpoint. Set `BACKEND_URL` in `frontend/.env.local` if the backend is hosted elsewhere, then restart Next.js.
 
+## Simulations
+
+Open **Simulations** from the map or visit `/simulations`. Both models use a fictional island, independent of the live feeds. Run, pause, step, reset or scrub the timeline. Editing a setting starts a new run. Save up to four snapshots per model in the current browser and origin. Load a snapshot to restore its settings and timeline position. Compare snapshots at the same turn for a fair comparison.
+
+Five cells start active. Each turn, an active cell has one chance to affect each untouched neighboring land cell, including diagonals. Updates take effect on the next turn. Fixed pseudo-random draws make runs repeatable. Water blocks spread. A run ends when no active cells remain or after 60 turns.
+
+- **Outbreak** uses one person per cell and one day per turn. The per-neighbor chance is 0.23 × transmission × (1 − contact reduction), with percentages expressed as fractions. Recovered cells stay immune.
+- **Forest fire** uses one hour per turn. A cell burns for three hours. The baseline chance is 0.32 × dryness × (1 − suppression). Eastward wind favors eastward spread and reduces westward spread. The slope control increases the effect of elevation differences on spread.
+
+These are uncalibrated educational rules. They cannot forecast real outbreaks or fires. Run the model tests from `frontend` with `node --test tests/simulation.test.mjs` on Node 22.18+ with native TypeScript support.
+
 ## Next steps for development
 
-The health report map and global events feed are in place. Continue development in these areas:
+**Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
 
-1. **Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
-2. **Build the outbreak simulator** — create a fictional, educational scenario with a map, timeline, configurable transmission and response assumptions, and controls to pause, advance, or reset the simulation. Explain the model and its limitations in the interface. Do not present its output as a real outbreak forecast or medical advice.
-3. **Build a forest-fire simulator** — create a separate fictional scenario on a grid or map where fire can spread between fuel cells. Let users adjust wind, fuel dryness, terrain, and response actions; show how those assumptions affect the simulated spread over time. Clearly state that the simplified simulation is for exploration and is not a wildfire prediction or emergency guidance.
-4. **Compare and save scenarios** — allow users to compare outbreak or fire scenarios and their assumptions without mixing simulated results with live reports or hazard observations.
-5. **Improve accessibility and small-screen layouts** across the maps, data panels, and both simulators.
+Improve accessibility and small-screen layouts across the maps and data panels.

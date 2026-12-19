@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { defaults, simulate, limit, type Mode, type Settings } from "./model";
+import Island from "./Island";
+import "./sim.css";
+
+type Run = { settings: Settings; turn: number; id: number };
+function results({ settings, turn }: Run, frames: ReturnType<typeof simulate>) {
+  const frame = frames[turn];
+  return [
+    turn,
+    ...Object.values(settings),
+    frame.active + frame.finished,
+    Math.max(...frames.slice(0, turn + 1).map((f) => f.active)),
+  ];
+}
+export default function Scenario({ mode }: { mode: Mode }) {
+  const fire = mode === "wildfire";
+  const unit = fire ? "Hour" : "Day";
+  const key = "globalpulse:v1:" + mode;
+  const [settings, setSettings] = useState<Settings>(defaults[mode]);
+  const [turn, setTurn] = useState(0);
+  const [playing, play] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [saved, setSaved] = useState<Run[]>([]);
+  const [error, setError] = useState("");
+  const frames = useMemo(() => simulate(mode, settings), [mode, settings]);
+  const end = frames.length - 1;
+  const frame = frames[turn];
+  const done = turn === end;
+  const labels = fire
+    ? ["Unburned", "Burning", "Burned"]
+    : ["Susceptible", "Infected", "Recovered"];
+  useEffect(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem(key) ?? "[]");
+      if (!Array.isArray(list)) throw Error();
+      setSaved(
+        list
+          .slice(0, 4)
+          .filter(
+            (run) =>
+              run?.settings &&
+              Number.isSafeInteger(run.id) &&
+              Object.keys(run.settings).join() ===
+                Object.keys(defaults[mode]).join() &&
+              Object.keys(defaults[mode]).every(
+                (k) =>
+                  Number.isInteger(run.settings[k]) &&
+                  (k === "Recovery time"
+                    ? run.settings[k] >= 1 && run.settings[k] <= 12
+                    : run.settings[k] >= 0 && run.settings[k] <= 100),
+              ) &&
+              Number.isInteger(run.turn) &&
+              run.turn >= 0 &&
+              run.turn < simulate(mode, run.settings).length,
+          ),
+      );
+    } catch {
+      setError("Saved runs could not be read. Check browser storage.");
+    }
+  }, [key, mode]);
+  useEffect(() => {
+    if (!playing || done) return;
+    const timer = setTimeout(() => {
+      setTurn(turn + 1);
+      if (turn + 1 === end) play(false);
+    }, 480 / speed);
+    return () => clearTimeout(timer);
+  }, [playing, turn, end, done, speed]);
+  function seek(value: number) {
+    play(false);
+    setTurn(value);
+  }
+  function persist(list: Run[]) {
+    try {
+      localStorage.setItem(key, JSON.stringify(list));
+      setSaved(list);
+      setError("");
+    } catch {
+      setError("Could not update saved runs. Check browser storage.");
+    }
+  }
+  const current = { settings, turn, id: 0 };
+  const rows = [
+    unit,
+    ...Object.keys(settings),
+    fire ? "Total affected cells" : "Total infected to date",
+    fire ? "Peak burning" : "Peak infected",
+  ];
+  const snapshots = useMemo(
+    () => saved.map((run) => results(run, simulate(mode, run.settings))),
+    [saved, mode],
+  );
+  const columns = [results(current, frames), ...snapshots];
+  return (
+    <section>
+      <div className="lab-title">
+        <div>
+          <h1>{fire ? "Forest fire" : "Outbreak"} simulator</h1>
+          <p>
+            Fictional island · Educational model only. No real data, forecasts
+            or emergency guidance.
+          </p>
+        </div>
+        <button
+          onClick={() => {
+            play(false);
+            persist([{ ...current, id: Date.now() }, ...saved]);
+          }}
+          disabled={saved.length >= 4}
+        >
+          Save scenario
+        </button>
+      </div>
+      <div className="workspace">
+        <div className="field">
+          <div className="island">
+            <Island cells={frame.cells} fire={fire} />
+          </div>
+          <div className="transport">
+            <div>
+              <strong>
+                {unit} {turn}
+              </strong>
+              <span>
+                {done
+                  ? frame.active === 0
+                    ? "Spread ended"
+                    : "Time limit reached"
+                  : playing
+                    ? "Running"
+                    : turn
+                      ? "Paused"
+                      : "Ready"}
+              </span>
+            </div>
+            <input
+              aria-label="Timeline"
+              type="range"
+              min={0}
+              max={end}
+              value={turn}
+              onChange={(e) => seek(+e.target.value)}
+            />
+            <div>
+              <button
+                className="primary"
+                onClick={() => {
+                  if (done) setTurn(0);
+                  play(!playing);
+                }}
+              >
+                {playing ? "Ⅱ Pause" : done ? "↻ Replay" : "▶ Run"}
+              </button>
+              <button disabled={done} onClick={() => seek(turn + 1)}>
+                Step
+              </button>
+              <button onClick={() => seek(0)}>Reset</button>
+              <select
+                aria-label="Playback speed"
+                value={speed}
+                onChange={(e) => setSpeed(+e.target.value)}
+              >
+                {[1, 2, 4].map((n) => (
+                  <option key={n} value={n}>
+                    {n}×
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+        <aside>
+          <h2>{fire ? "Forest cells" : "Population"}</h2>
+          <dl>
+            {labels.map((label, i) => (
+              <div key={label}>
+                <dt>
+                  <i
+                    style={{
+                      background: [
+                        "#83b365",
+                        fire ? "#ff602e" : "#ff7169",
+                        fire ? "#b78380" : "#53c7dc",
+                      ][i],
+                    }}
+                  />
+                  {label}
+                </dt>
+                <dd>{[frame.untouched, frame.active, frame.finished][i]}</dd>
+              </div>
+            ))}
+          </dl>
+          <h2>Scenario settings</h2>
+          <p>Changing a setting restarts the timeline.</p>
+          {Object.entries(settings).map(([name, value]) => {
+            const days = name === "Recovery time";
+            return (
+              <label key={name}>
+                {name}
+                <output>
+                  {value}
+                  {days ? " days" : "%"}
+                </output>
+                <input
+                  aria-label={name}
+                  type="range"
+                  min={days ? 1 : 0}
+                  max={days ? 12 : 100}
+                  step={days ? 1 : 5}
+                  value={value}
+                  onChange={(e) => {
+                    seek(0);
+                    setSettings({ ...settings, [name]: +e.target.value });
+                  }}
+                />
+              </label>
+            );
+          })}
+          <details>
+            <summary>How the model works</summary>
+            <p>
+              Five cells start active. Each turn, active cells can affect their
+              eight nearest neighbors. Water blocks spread. The same settings
+              repeat the same random draws.
+            </p>
+            <p>
+              {fire
+                ? "Each cell burns for three hours. Dry fuel raises spread, suppression reduces it, wind favors the east and slope favors higher ground (lighter greens). Burned cells stay empty."
+                : "Each land cell represents one person. Transmission increases the chance of infection and contact reduction lowers it. After the recovery period, people stay immune. Houses and trees are decorative."}
+            </p>
+            <p>
+              Runs stop after {limit} {unit.toLowerCase()}s or when no active
+              cells remain. These simplified rules omit real geography and
+              external changes.
+            </p>
+          </details>
+        </aside>
+      </div>
+      <div className="compare">
+        <h2>Compare scenarios</h2>
+        <p aria-live="polite">
+          {saved.length} of 4 saved in this browser.{" "}
+          {saved.length === 4
+            ? "Remove a run to save another."
+            : "Save a snapshot, then change settings to compare outcomes at the same time."}
+        </p>
+        {error && <p role="alert">{error}</p>}
+        {saved.length > 0 && (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Measure</th>
+                  <th>Current</th>
+                  {saved.map((run, i) => (
+                    <th key={run.id}>Run {saved.length - i}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((name, i) => (
+                  <tr key={name}>
+                    <th scope="row">{name}</th>
+                    {columns.map((col, j) => (
+                      <td key={j}>
+                        {col[i]}
+                        {settings[name] !== undefined &&
+                        name !== "Recovery time"
+                          ? "%"
+                          : ""}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={2} />
+                  {saved.map((run) => (
+                    <td key={run.id}>
+                      <button
+                        onClick={() => {
+                          setSettings(run.settings);
+                          seek(run.turn);
+                        }}
+                      >
+                        Load
+                      </button>{" "}
+                      <button
+                        onClick={() =>
+                          persist(saved.filter((r) => r.id !== run.id))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
