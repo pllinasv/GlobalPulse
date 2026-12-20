@@ -1,0 +1,18 @@
+syntax = "proto3";
+package globalpulse.ingestion.v1;
+service Ingestion {
+  rpc StartRun(StartRequest) returns (Run);
+  rpc GetRun(RunRequest) returns (Run);
+  rpc WatchRun(RunRequest) returns (stream Run);
+}
+message StartRequest {string source=1; string request_key=2;}
+message RunRequest {string run_id=1;}
+message Run {
+ string run_id=1;
+ string source=2;
+ string status=3;
+ int32 fetched=4;
+ int32 stored=5;
+ string error=6;
+ bool finished=7;
+}

@@ -50,10 +50,19 @@ services:
           sleep(1000)
         }
         quit(1)
+  ingestion:
+    <<: *app
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *env
+      GRPC_SECRET: ${GRPC_SECRET:?Run ./start.sh}
+      ETL_SCHEDULE: ${ETL_SCHEDULE:-true}
+      FAIL_SOURCE: ${FAIL_SOURCE:-}
   api:
     <<: *app
     environment:
       <<: *env
+      GRPC_SECRET: ${GRPC_SECRET:?Run ./start.sh}
       JWT_SECRET: ${JWT_SECRET:?Run ./start.sh}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run ./start.sh}
