@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { select } from "d3-selection";
-import { zoom, zoomIdentity, type D3ZoomEvent } from "d3-zoom";
+import { zoom, zoomIdentity, zoomTransform, type D3ZoomEvent } from "d3-zoom";
 import { Plus, Minus, LocateFixed, Network as Links } from "lucide-react";
 import { project, width, height, grid, shape, coast } from "./geography";
 import { rankColor, type Point } from "./locations";
@@ -74,7 +74,10 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
       zoom<SVGSVGElement, unknown>()
         .scaleExtent([1, 32])
         .duration(0)
-        .filter((event) => event.type === "wheel" || event.type === "dblclick")
+        .filter((event) => {
+          if (event.type === "wheel" || event.type === "dblclick") return true;
+          return !event.button && !event.ctrlKey && !!ref.current && zoomTransform(ref.current).k > 1;
+        })
         .translateExtent([
           [-80, -70],
           [width + 80, height + 70],
@@ -268,8 +271,9 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
       <div className="network">
         <svg
           ref={ref}
+          style={{ cursor: view.k > 1 ? "grab" : "default", touchAction: view.k > 1 ? "none" : "pan-y" }}
           viewBox={"0 0 " + width + " " + height}
-          aria-label="World atlas. Scroll to zoom, or use the map controls."
+          aria-label="World atlas. Scroll or double-click to zoom. Drag to pan after zooming in."
           tabIndex={0}
           onKeyDown={(e) => {
             const move: Record<string, [number, number]> = {
