@@ -1,0 +1,66 @@
+name: globalpulse
+x-db: &db
+  image: mongo:8.0
+  command: ["mongod", "--replSet", "gp", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+  restart: unless-stopped
+  networks: [private]
+  healthcheck:
+    test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1}).ok"]
+    interval: 15s
+    start_interval: 2s
+    start_period: 30s
+    timeout: 10s
+    retries: 8
+
+x-app: &app
+  image: globalpulse-api:local
+  build: ./backend
+  restart: unless-stopped
+  networks: [private, default]
+  depends_on:
+    init: {condition: service_completed_successfully}
+  environment: &env
+    MONGO_URI: mongodb://db1:27017,db2:27017,db3:27017/globalpulse?replicaSet=gp&w=majority
+services:
+  db1:
+    <<: *db
+    volumes: [db1:/data/db]
+  db2:
+    <<: *db
+    volumes: [db2:/data/db]
+  db3:
+    <<: *db
+    volumes: [db3:/data/db]
+  init:
+    image: mongo:8.0
+    networks: [private]
+    depends_on:
+      db1: {condition: service_healthy}
+      db2: {condition: service_healthy}
+      db3: {condition: service_healthy}
+    entrypoint: ["mongosh","--quiet","mongodb://db1:27017/?directConnection=true","--eval"]
+    command:
+      - |
+        try { rs.status() } catch(e) {
+          if (e.code !== 94) throw e;
+          rs.initiate({_id:"gp", members:[1,2,3].map(n=>({_id:n-1,host:"db"+n+":27017"}))})
+        }
+        for(let i=0;i<90;i++) {
+          if(db.hello().primary) quit(0)
+          sleep(1000)
+        }
+        quit(1)
+  api:
+    <<: *app
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on: [api]
+networks:
+  private: {internal: true}
+volumes:
+  db1:
+  db2:
+  db3:
