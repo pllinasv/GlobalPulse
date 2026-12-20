@@ -14,6 +14,7 @@ import {
   ChevronDown,
   RotateCw,
 } from "lucide-react";
+import CountryHistory from "./CountryHistory";
 import Scenario from "../simulations/Scenario";
 import type { Mode } from "../simulations/model";
 import dynamic from "next/dynamic";
@@ -29,6 +30,7 @@ import "./preview.css";
 import "./network.css";
 
 type Entry = {
+  code?: string;
   title: string;
   source: string;
   url: string;
@@ -557,7 +559,9 @@ export default function Preview() {
                   ) : (
                     <span>Global coverage</span>
                   )}
-                  <span>{list.length} results</span>
+                  <span>
+                    {list.length} {list.length === 1 ? "result" : "results"}
+                  </span>
                 </div>
                 {unavailable && <small>Some sources are unavailable.</small>}
                 <div
@@ -574,6 +578,16 @@ export default function Preview() {
                       <button onClick={() => reset(tab)}>Clear filters</button>
                     </p>
                   ) : null}
+                  {focus && list.length > 0 && tab !== 2 && (
+                    <CountryHistory
+                      key={tab + focus.country}
+                      code={tab === 1 ? list[0].code : undefined}
+                      cutoff={Number(list[0].published?.slice(0, 4))}
+                      years={list
+                        .map((r) => toDate(r.published).getUTCFullYear())
+                        .filter(Number.isFinite)}
+                    />
+                  )}
                   {list.map((r, i) => {
                     const p = points.find(
                       (p) =>

@@ -619,3 +619,45 @@
     font-size: 10px;
   }
 }
+.country-history {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.country-history div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.country-history output,
+.country-history summary {
+  color: var(--accent);
+}
+.country-history p {
+  font-size: 11px;
+  color: #b1bfcb;
+  line-height: 1.55;
+}
+.country-history summary,
+.country-history g {
+  cursor: pointer;
+}
+.country-history svg {
+  width: 100%;
+  margin-top: 16px;
+  fill: #dce7ea;
+  font: 10px var(--mono);
+}
+.country-history details div {
+  padding: 4px;
+}
+.nova .lab .primary,
+.nova .lab .trend button[aria-pressed="true"] {
+  color: #071318;
+  background: var(--accent);
+}
+.nova .lab .trend-head > div {
+  display: flex;
+  gap: 4px;
+}

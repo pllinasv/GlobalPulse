@@ -5,6 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
+from email.utils import parsedate_to_datetime
 from urllib.request import Request, urlopen
 
 from fastapi import APIRouter, HTTPException
@@ -83,8 +84,47 @@ def _countries() -> list[dict]:
     return countries
 
 
+def _country_matcher(countries: list[dict]):
+    """Match complete names left to right, preferring the longest at each position."""
+    names = {c["name"].casefold(): c for c in countries}
+    # Reserve compound names even if one country is missing from the feed.
+    alternatives = sorted(set(names) | {"south sudan", "equatorial guinea", "papua new guinea"},
+                          key=len, reverse=True)
+    pattern = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, alternatives)) + r")(?!\w)", re.I)
+
+    def match(title: str) -> list[dict]:
+        found = {}
+        for token in pattern.finditer(title):
+            entry = names.get(token.group().casefold())
+            if entry:
+                found[entry["code"]] = entry
+        return list(found.values())
+
+    return match
+
+
+def _published_at(report: dict) -> float:
+    raw = report["published"]
+    try:
+        date = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            date = parsedate_to_datetime(raw)
+        except (ValueError, TypeError, OverflowError):
+            return float("-inf")
+    return (date if date.tzinfo else date.replace(tzinfo=timezone.utc)).timestamp()
+
+
+def _unique_reports(entries: list[dict]) -> list[dict]:
+    latest = {}
+    for entry in sorted(entries, key=_published_at, reverse=True):
+        key = (entry.get("source"), entry.get("code"), entry.get("url") or entry["id"])
+        latest.setdefault(key, entry)
+    return list(latest.values())
+
+
 def _reports_from_payload(payload: object, countries: list[dict]) -> list[dict]:
-    by_code = {country["code"]: country for country in countries}
+    match = _country_matcher(countries)
     if not isinstance(payload, dict) or not isinstance(payload.get("value"), list):
         raise ValueError("Invalid WHO Disease Outbreak News response")
     reports = []
@@ -92,9 +132,7 @@ def _reports_from_payload(payload: object, countries: list[dict]) -> list[dict]:
         if not isinstance(item, dict):
             continue
         title = item.get("Title") or item.get("OverrideTitle") or ""
-        # DON titles commonly end in a country name; use whole-token matching.
-        country = next((entry for entry in by_code.values()
-                        if re.search(rf"(?<![A-Za-z]){re.escape(entry['name'])}(?![A-Za-z])", title, re.I)), None)
+        country = next(iter(match(title)), None)
         published = item.get("PublicationDateAndTime") or item.get("PublicationDate")
         slug = item.get("UrlName")
         url = f"{WHO_REPORTS_URL}/item/{slug}" if slug else item.get("ItemDefaultUrl")
@@ -137,16 +175,15 @@ def _cdc_reports(countries: list[dict]) -> list[dict]:
 
 def _cdc_travel_reports(countries: list[dict]) -> list[dict]:
     """Normalize CDC travel notices, which explicitly cover current travel health risks."""
+    match = _country_matcher(countries)
     root = _get_xml(CDC_TRAVEL_URL)
     entries = []
     for item in root.findall(".//item"):
         title, link, published = item.findtext("title"), item.findtext("link"), item.findtext("pubDate")
         if not title or not link or not published:
             continue
-        for country in countries:
+        for country in match(title):
             if country["code"] == "USA":
-                continue
-            if not re.search(rf"(?<![A-Za-z]){re.escape(country['name'])}(?![A-Za-z])", title, re.I):
                 continue
             entries.append({"id": f"cdc-thn-{link}", "title": title, "url": link,
                             "source": "CDC Travel Health Notice", "published": published,
@@ -158,7 +195,7 @@ def _cdc_travel_reports(countries: list[dict]) -> list[dict]:
 
 def _same_event_title(left: str, right: str, country: str = "") -> bool:
     ignored = {"disease", "virus", "outbreak", "in", "the", "and", "of", "for", "cdc", "health", "notice", "global"}
-    ignored.add(country.lower())
+    ignored.update(country.lower().split())
     words = lambda text: {word.lower() for word in re.findall(r"[A-Za-z]{4,}", text) if word.lower() not in ignored}
     return bool(words(left) & words(right))
 
@@ -214,6 +251,7 @@ def list_reports() -> dict:
         travel_reports = []
         travel_status = "unavailable"
     # Cross-source matches require the same country and at least one disease-specific title term.
+    reports = [report.copy() for report in reports]
     for who_report in reports:
         matches = [notice for notice in travel_reports if notice["code"] == who_report["code"]
                    and _same_event_title(who_report["title"], notice["title"], who_report["country"])]
@@ -222,10 +260,41 @@ def list_reports() -> dict:
             who_report["corroborating_url"] = matches[0]["url"]
             who_report["activity_status"] = "listed_by_multiple_sources"
             who_report["status_checked"] = matches[0]["status_checked"]
-    reports = sorted([*reports, *cdc_reports, *travel_reports], key=lambda report: report["published"], reverse=True)
+    reports = _unique_reports([*reports, *cdc_reports, *travel_reports])
     statuses = (country_status, indicator_status, report_status, cdc_status, travel_status)
     overall_status = "live" if all(status == "live" for status in statuses) else "partial"
     return {"status": overall_status, "countries": countries, "country_status": country_status,
             "indicators": indicators, "indicator_status": indicator_status,
             "reports": reports, "report_status": report_status, "cdc_status": cdc_status,
             "travel_status": travel_status}
+
+
+def _life_expectancy_history(code: str) -> list[dict]:
+    payload = _get_json(f"{WORLD_BANK_URL}/{code}/indicator/SP.DYN.LE00.IN",
+                        {"format": "json", "per_page": "100"})
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+        raise ValueError("Invalid World Bank history")
+    years = {}
+    for item in payload[1]:
+        if not isinstance(item, dict) or item.get("countryiso3code") != code:
+            continue
+        value = item.get("value")
+        year = str(item.get("date"))
+        if isinstance(value, (int, float)) and re.fullmatch(r"[0-9]{4}", year):
+            years[year] = round(value, 1)
+    return [{"year": year, "value": years[year]} for year in sorted(years)]
+
+
+@router.get("/reports/{code}/history")
+def country_history(code: str) -> dict:
+    if not re.fullmatch(r"[A-Z]{3}", code):
+        raise HTTPException(400, "Expected a three-letter country code")
+    try:
+        countries = _cached("countries", timedelta(days=1), _countries)
+        if not any(country["code"] == code for country in countries):
+            raise HTTPException(404, "Country not found")
+        history = _cached(f"life-history-{code}", timedelta(days=1),
+                          lambda: _life_expectancy_history(code))
+    except (OSError, ValueError) as error:
+        raise HTTPException(503, "World Bank history unavailable") from error
+    return {"code": code, "history": history}
