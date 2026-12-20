@@ -109,6 +109,7 @@ export default function Preview() {
   const health = useFeed<Reports>("/api/reports", retry);
   const events = useFeed<Events>("/api/events", retry);
   const [tab, setTab] = useState(0);
+  const [outbreakYear, setOutbreakYear] = useState("");
   const [query, search] = useState("");
   const [region, filter] = useState("");
   const [focus, select] = useState<Point | null>(null);
@@ -138,6 +139,17 @@ export default function Preview() {
       };
     });
   }, [tab, health.data, events.data]);
+  const outbreakYears = useMemo(() =>
+    Array.from(new Set((health.data?.reports ?? [])
+      .map((report) => toDate(report.published).getUTCFullYear())
+      .filter(Number.isFinite)))
+      .sort((a, b) => b - a),
+  [health.data]);
+  const timelineRecords = useMemo(() =>
+    tab === 0 && outbreakYear
+      ? records.filter((record) => toDate(record.published).getUTCFullYear() === Number(outbreakYear))
+      : records,
+  [records, tab, outbreakYear]);
   const [drawer, open] = useState(false);
   const [expanded, expand] = useState(false);
   const [playing, play] = useState(false);
@@ -167,12 +179,12 @@ export default function Preview() {
     () =>
       Array.from(
         new Set(
-          records
+          timelineRecords
             .map((r) => toDate(r.published).getTime())
             .filter(Number.isFinite),
         ),
       ).sort((a, b) => a - b),
-    [records],
+    [timelineRecords],
   );
   const last = Math.max(0, dates.length - 1);
   const index = Math.min(step ?? last, last);
@@ -187,7 +199,7 @@ export default function Preview() {
   }, [index, last, playing]);
   const matches = useMemo(
     () =>
-      records.filter(
+      timelineRecords.filter(
         (r) =>
           (index === last || toDate(r.published).getTime() <= dates[index]) &&
           (!region || r.region === region) &&
@@ -196,7 +208,7 @@ export default function Preview() {
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
       ),
-    [records, query, region, index, last, dates],
+    [timelineRecords, query, region, index, last, dates],
   );
   const points = useMemo(
     () =>
@@ -246,8 +258,15 @@ export default function Preview() {
     open(false);
     select(null);
     filter("");
+    setOutbreakYear("");
     search("");
     setTab(t);
+  }
+  function changeOutbreakYear(year: string) {
+    setOutbreakYear(year);
+    seek(null);
+    play(false);
+    select(null);
   }
   return (
     <main className="nova">
@@ -312,6 +331,13 @@ export default function Preview() {
               choose={choose}
             />
             <div className="layers">
+              {tab === 0 && <label className="year-filter">
+                <span>Year</span>
+                <select aria-label="Outbreak notice year" value={outbreakYear} onChange={(e) => changeOutbreakYear(e.target.value)}>
+                  <option value="">All years</option>
+                  {outbreakYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </label>}
               {tabs.map((name, i) => (
                 <button
                   key={i}
@@ -453,9 +479,9 @@ export default function Preview() {
                 <ChevronRight />
               </button>
             </div>
-            {(query || region) && (
+            {(query || region || outbreakYear) && (
               <button className="clear-map" onClick={() => reset(tab)}>
-                {query || region}
+                {query || region || outbreakYear}
                 <X size={14} />
               </button>
             )}
@@ -535,6 +561,13 @@ export default function Preview() {
                   )}
                 </div>
                 <div className="filterline">
+                  {tab === 0 && <label className="year-filter">
+                    <span>Year</span>
+                    <select aria-label="Feed outbreak notice year" value={outbreakYear} onChange={(e) => changeOutbreakYear(e.target.value)}>
+                      <option value="">All years</option>
+                      {outbreakYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                    </select>
+                  </label>}
                   {focus ? (
                     <button onClick={() => select(null)}>
                       {focus.country}
@@ -566,7 +599,7 @@ export default function Preview() {
                 {unavailable && <small>Some sources are unavailable.</small>}
                 <div
                   className="stream"
-                  key={tab + query + region + focus?.country}
+                  key={tab + query + region + outbreakYear + focus?.country}
                 >
                   {feed.error ? (
                     <p>Couldn’t refresh data. Try again.</p>

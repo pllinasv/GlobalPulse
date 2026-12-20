@@ -55,6 +55,9 @@
 .map-key,
 .map-key span { display: flex; align-items: center; gap: 12px; }
 .layers { top: 3%; right: 2.5%; }
+.year-filter { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.year-filter select { max-width: 115px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fffdf8; color: #27352d; font: inherit; }
+.filterline .year-filter { color: #344438; }
 .layers button,
 .maptools button,
 .sky .clear-map { padding: 9px; color: var(--muted); font-size: 12px; text-transform: uppercase; }
@@ -115,7 +118,8 @@
   .explore { height: auto; min-height: 0; }
   .sky { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 4vw 28px; }
   .layers, .network, .metrics, .maptools, .map-key, .history, .sky .clear-map { position: relative; inset: auto; }
-  .layers { order: 0; justify-content: space-between; width: 100%; gap: 5px; }
+  .layers { order: 0; justify-content: space-between; flex-wrap: wrap; width: 100%; gap: 5px; }
+  .layers .year-filter { width: 100%; }
   .layers button { gap: 4px; padding: 6px 1px; font-size: 11px; }
   .network { order: 2; width: 100%; height: 53vw; }
   .maptools { order: 3; }
