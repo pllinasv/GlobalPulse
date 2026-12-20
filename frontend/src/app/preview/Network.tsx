@@ -19,22 +19,22 @@ type Props = {
   tab: number;
 };
 const links = [
-  { name: "WHO", pt: project([6.14, 46.2])!, color: "#ffc177" },
-  { name: "CDC", pt: project([-84.39, 33.75])!, color: "#72eed2" },
-  { name: "CDC Travel", pt: project([-84.39, 33.75])!, color: "#ec93fe" },
+  { name: "WHO", pt: project([6.14, 46.2])!, color: "#a45b3c" },
+  { name: "CDC", pt: project([-84.39, 33.75])!, color: "#58734b" },
+  { name: "CDC Travel", pt: project([-84.39, 33.75])!, color: "#7d6a86" },
 ];
 const Base = memo(function Base() {
   return (
     <>
       <defs>
         <linearGradient id="land" x1="0" x2=".6" y1="0" y2="1">
-          <stop stopColor="#284344" />
-          <stop offset="1" stopColor="#142a30" />
+          <stop stopColor="#e5e4d8" />
+          <stop offset="1" stopColor="#cbd4c8" />
         </linearGradient>
       </defs>
       <path
         d={grid}
-        stroke="#628b96"
+        stroke="#9ca89c"
         opacity=".17"
         fill="none"
         vectorEffect="non-scaling-stroke"
@@ -43,7 +43,7 @@ const Base = memo(function Base() {
         <path
           key={w}
           d={coast}
-          stroke="#59efd8"
+          stroke="#718b68"
           opacity=".055"
           strokeWidth={w}
           vectorEffect="non-scaling-stroke"
@@ -51,7 +51,7 @@ const Base = memo(function Base() {
           strokeLinejoin="round"
         />
       ))}
-      <g fill="url(#land)" stroke="#577477" strokeWidth=".7">
+      <g fill="url(#land)" stroke="#a8b1a3" strokeWidth=".7">
         {shape.map(({ d, name }) => (
           <path
             key={name}
@@ -65,7 +65,7 @@ const Base = memo(function Base() {
       </g>
       <path
         d={coast}
-        stroke="#8ac4bc"
+        stroke="#768a70"
         opacity=".75"
         strokeWidth=".85"
         vectorEffect="non-scaling-stroke"
@@ -76,6 +76,7 @@ const Base = memo(function Base() {
 });
 export default function Network({ items, points, ranks, choose, tab }: Props) {
   const ref = useRef<SVGSVGElement>(null);
+  const contentRef = useRef<SVGGElement>(null);
   const [view, setView] = useState(zoomIdentity);
   const [lines, toggle] = useState(false);
   const [hover, show] = useState<Point | null>(null);
@@ -88,9 +89,10 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
           [-80, -70],
           [width + 80, height + 70],
         ])
-        .on("zoom", (e: D3ZoomEvent<SVGSVGElement, unknown>) =>
-          setView(e.transform),
-        ),
+        .on("zoom", (e: D3ZoomEvent<SVGSVGElement, unknown>) => {
+          select(contentRef.current).attr("transform", e.transform.toString());
+        })
+        .on("end", (e: D3ZoomEvent<SVGSVGElement, unknown>) => setView(e.transform)),
     [],
   );
   useEffect(() => {
@@ -112,14 +114,21 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
   function reset() {
     controls.transform(select(ref.current!), zoomIdentity);
   }
+  const itemIndex = useMemo(() => {
+    const index = new Map<string, RecordLocation[]>();
+    for (const item of items) {
+      const key = `${item.country}|${item.lat}|${item.lng}`;
+      const rows = index.get(key);
+      if (rows) rows.push(item);
+      else index.set(key, [item]);
+    }
+    return index;
+  }, [items]);
   const sites = useMemo(
     () =>
       points
         .map((p) => {
-          const rows = items.filter(
-            (r) =>
-              r.country === p.country && r.lat === p.lat && r.lng === p.lng,
-          );
+          const rows = itemIndex.get(`${p.country}|${p.lat}|${p.lng}`) ?? [];
           const agencies = Array.from(
             new Set(
               rows.map((r) =>
@@ -140,7 +149,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
           };
         })
         .sort((a, b) => a.rank - b.rank),
-    [items, points, ranks],
+    [itemIndex, points, ranks],
   );
   const [tx, ty] = [view.x, view.y];
   const unit = ratio / view.k;
@@ -293,7 +302,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
             if (e.key === "Home") reset();
           }}
         >
-          <g transform={view.toString()}>
+          <g ref={contentRef} transform={view.toString()}>
             <Base />
             {tab === 0 &&
               lines &&
