@@ -61,7 +61,7 @@ type Events = {
   status: Record<string, string>;
 };
 const tabs = ["Outbreaks", "Life expectancy", "Events"];
-const colors = ["#ff9663", "#5ce8d1", "#f2ca59"];
+const colors = ["#a45b3c", "#607b55", "#b28b42"];
 function useFeed<T>(url: string, retry: number) {
   const [data, set] = useState<T>();
   const [error, fail] = useState(false);
