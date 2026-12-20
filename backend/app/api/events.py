@@ -3,9 +3,13 @@
 import json
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from fastapi import APIRouter
+from app.http_client import open_with_retry
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+from app.db import engine, records
 
 router = APIRouter(tags=["world events"])
 GDELT_URL = "https://api.gdeltproject.org/api/v2/doc/doc"
@@ -16,7 +20,7 @@ _cache: dict[str, tuple[datetime, object]] = {}
 
 def _json(url: str, params: dict[str, str]) -> object:
     request = Request(f"{url}?{urlencode(params)}", headers={"User-Agent": "GlobalPulse/0.1", "Accept": "application/json"})
-    with urlopen(request, timeout=15) as response:
+    with open_with_retry(request, timeout=15) as response:
         return json.load(response)
 
 
@@ -89,11 +93,20 @@ def _earthquakes() -> list[dict]:
 
 @router.get("/events")
 def world_events() -> dict:
-    result = {"updated": datetime.now(timezone.utc).isoformat(), "news": [], "disasters": [], "earthquakes": [], "status": {}}
-    for name, lifetime, fetch in (("news", 300, _news), ("disasters", 900, _disasters), ("earthquakes", 60, _earthquakes)):
+    result = {"updated": datetime.now(timezone.utc).isoformat(), "news": [], "disasters": [], "earthquakes": [], "status": {}, "stored_age_seconds": {}}
+    for name, source, lifetime, fetch in (("news", "gdelt", 300, _news), ("disasters", "gdacs", 900, _disasters), ("earthquakes", "usgs", 60, _earthquakes)):
         try:
             result[name] = _cached(name, lifetime, fetch)
             result["status"][name] = "live"
         except (OSError, ValueError, json.JSONDecodeError):
             result["status"][name] = "unavailable"
+            try:
+                with engine.connect() as connection:
+                    result[name] = [row[0] for row in connection.execute(select(records.c.payload).where(records.c.source == source))]
+                    latest = connection.scalar(select(func.max(records.c.stored_at)).where(records.c.source == source))
+                if latest:
+                    result["status"][name] = "stored"
+                    result["stored_age_seconds"][name] = int((datetime.now(timezone.utc).replace(tzinfo=None) - latest.replace(tzinfo=None)).total_seconds())
+            except SQLAlchemyError:
+                pass
     return result

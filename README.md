@@ -1,5 +1,19 @@
 # GlobalPulse
 
+## Project 2 platform
+
+Run the complete three-node YugabyteDB, ingestion, API and web stack from a clean clone with `./start.sh`. The script creates an ignored `.env` with random JWT and service secrets and prints the initial admin password once. Docker Compose or Podman Compose is required. The dashboard is at `http://localhost:3000/dashboard`; the API OpenAPI page is at `http://127.0.0.1:8000/docs`. The three database nodes share one container host for local demonstration; production resilience needs nodes on separate hosts.
+
+The API stores normalized records and ETL run logs in YugabyteDB's distributed SQL database. `POST /api/etl/{source}/run` queues an admin-triggered ingestion; `/results`, `/history`, and `/runs/{id}` show progress. The scheduler ingests source data in the background. The browser-facing API sends these requests to an internal gRPC service with a 5-second deadline and a shared secret. The service is not published outside the Docker network. Generated protobuf Python files are built from `backend/proto/ingestion.proto` by the backend Dockerfile.
+
+Users register and sign in at `/dashboard`. Access tokens expire in 30 minutes; refresh tokens expire in seven days and are invalidated at logout. Admin accounts are bootstrapped from the ignored `.env`. Stored analytics are available at `/api/analytics/summary`, `/countries/{country}`, `/timeline`, `/source-overlap`, and `/hazard-context`. Source-overlap and hazard-context show source co-occurrence, not confirmed disease cases or causal effects. Admins can inspect raw records, request statistics, source runs, and users.
+
+Optional quantum jobs use 4–10 countries' weekly stored report counts over a selected period. Edge weight is `1 − correlation` of the two weekly series, with explicit handling of flat series. Depth-one QAOA runs locally on a statevector and is compared with the exact Max-Cut over at most 1,024 assignments. `POST /api/quantum/jobs` returns 202 and a job ID; `GET /api/quantum/jobs/{id}` shows the stored result. Hardware is disabled unless `ENABLE_IBM_HARDWARE=1` and both `IBM_QUANTUM_API_KEY` and `IBM_QUANTUM_INSTANCE` are supplied to the backend. The platform caps hardware submissions at five jobs with 1,024 shots each. Hardware failures fall back to the local simulator.
+
+For local development without Docker, use `DATABASE_URL=sqlite:///./globalpulse.db`, set a 32-character `JWT_SECRET`, then run `cd backend && uv sync && uv run uvicorn app.main:app --reload`. In another terminal run `cd frontend && pnpm install && pnpm dev`. To run the separate ingestion service locally, generate protobuf bindings with `cd backend && uv run python -m grpc_tools.protoc -Iproto --python_out=. --grpc_python_out=. proto/ingestion.proto`, then set `INGESTION_SHARED_SECRET` and start `uv run python -m app.ingestion_server`. Set `INGESTION_GRPC_URL=127.0.0.1:50051` for the REST API to use it. These variables are listed in `.env.example`.
+
+Backend checks: `cd backend && uv run python -m unittest discover -s tests -v`. Frontend checks: `cd frontend && pnpm lint && pnpm build`. `scripts/load_test.py` runs four 60-second tests against a local instance only; set `LOAD_TEST_TOKEN` to a user access token before running it.
+
 GlobalPulse is a global health monitoring and outbreak simulation app. It brings together a map of health-related reports and an interactive environment for exploring hypothetical disease-spread scenarios and response measures.
 
 The app includes a live map and a separate simulation workspace.
@@ -84,4 +98,4 @@ The vector atlas opens at `/`. The previous `/preview` link still works. Visit `
 
 Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
 
-The map uses Natural Earth boundaries at 1:50 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.
+The map uses Natural Earth boundaries at 1:110 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.

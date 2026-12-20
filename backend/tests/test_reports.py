@@ -88,11 +88,25 @@ class ReportPilotTests(unittest.TestCase):
         countries = [{"code": "ESP", "name": "Spain", "region": "Europe & Central Asia", "lat": 40.4, "lng": -3.7}]
         with patch.object(reports, "_countries", return_value=countries), \
              patch.object(reports, "_indicators", side_effect=OSError("offline")), \
+             patch.object(reports, "_stored", return_value=[]), \
              patch.object(reports, "_reports", return_value=[{"id": "1", "published": "2026-01-01"}]), \
              patch.object(reports, "_cdc_reports", return_value=[]), patch.object(reports, "_cdc_travel_reports", return_value=[]):
             result = reports.list_reports()
         self.assertEqual(result["indicator_status"], "unavailable")
         self.assertEqual(result["report_status"], "live")
+
+    def test_upstream_failure_uses_stored_indicator(self):
+        countries = [{"code": "ESP", "name": "Spain", "region": "Europe & Central Asia", "lat": 40.4, "lng": -3.7}]
+        indicator = {"code": "ESP", "country": "Spain", "value": 82.1, "year": "2024"}
+        with patch.object(reports, "_countries", return_value=countries), \
+             patch.object(reports, "_indicators", side_effect=OSError("offline")), \
+             patch.object(reports, "_stored", side_effect=lambda source: [indicator] if source == "world_bank" else []), \
+             patch.object(reports, "_reports", return_value=[]), \
+             patch.object(reports, "_cdc_reports", return_value=[]), \
+             patch.object(reports, "_cdc_travel_reports", return_value=[]):
+            result = reports.list_reports()
+        self.assertEqual(result["indicator_status"], "stored")
+        self.assertEqual(result["indicators"], [indicator])
 
 
 if __name__ == "__main__":
