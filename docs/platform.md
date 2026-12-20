@@ -32,7 +32,20 @@ No key is used for these read-only feeds. The intervals below are local polling 
 | disasters | 15 minutes | Alerts, dates and coordinates from the Global Disaster Awareness and Coordination System, GDACS. [Terms](https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf) |
 | earthquakes | one minute | Significant earthquakes from the [USGS GeoJSON feed](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) |
 
-Numeric rate limits and permission to redistribute every upstream field have not been independently established. Check those terms before external deployment. The local demo retains metadata rather than article bodies.
+### Provider usage check (20 December 2026)
+
+The intervals above account for the published update cadence where one is given. A public endpoint without a published numeric quota is **not** an unlimited quota: the worker limits each source to one active run, imposes a 30-second manual cooldown, and backs off on HTTP 429. Keep the requested fields small and recheck provider rules before changing polling or deploying outside the course setting.
+
+| Provider | Published request guidance | Storage and reuse relevant to this app |
+|---|---|---|
+| World Bank | The [API terms](https://www.worldbank.org/ext/en/legal/terms-conditions) require reasonable request volume; no numeric quota is given for these endpoints. Daily polling uses one country request and one indicator request. | The [dataset terms](https://data.worldbank.org/summary-terms-of-use) generally permit copying and redistribution under CC BY 4.0 with attribution. Some third-party indicators have additional terms, so check the indicator metadata before broader redistribution. |
+| WHO Disease Outbreak News | No numeric quota is published for the accessed endpoint. One bounded request every six hours and HTTP 429 backoff limit demand. | The [WHO website copyright notice](https://www.who.int/about/policies/copyright-notice) permits extracts for research or private study with WHO and article-URL acknowledgement. Commercial use or substantial reproduction needs prior permission. This app retains notice titles, identifiers, dates and links, not article bodies. |
+| CDC outbreak and travel RSS | No numeric quota is published for these feeds. They are fetched every six hours. | [CDC reuse guidance](https://www.cdc.gov/other/agencymaterials.html) says most CDC website information is public domain, but third-party material can be restricted. This app retains feed metadata and links with CDC attribution. |
+| GDELT DOC | The [GDELT API](https://api.gdeltproject.org/api/v2/doc/doc) can return HTTP 429; no fixed numeric quota is published for this endpoint. One request every five minutes and exponential backoff limit demand. | [GDELT terms](https://www.gdeltproject.org/about.html#termsofuse) permit dataset reuse with a GDELT citation and link. Linked news articles remain subject to publisher rights; this app stores headline metadata and article links, not article bodies. |
+| GDACS | The [API quick start](https://www.gdacs.org/Documents/2025/GDACS_API_quickstart_v2.pdf) describes free API access without a numeric quota. Polling is every 15 minutes. | The quick start asks for acknowledgement as “Global Disaster Awareness and Coordination System, GDACS” and points to its [disclaimer](https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf). |
+| USGS significant earthquake feed | The [feed documentation](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) says it updates every minute; polling matches that cadence. No numeric request quota is stated there. | [USGS reuse guidance](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) describes USGS-produced data as U.S. public domain and asks for credit. Third-party material can have separate rights. |
+
+The stored data consists of selected metadata and normalized fields, not complete provider responses. Source names and source links are returned alongside records. The project is educational; the rules above do not establish permission for a future commercial deployment.
 
 ## REST examples
 

@@ -5,9 +5,11 @@ from urllib.error import HTTPError
 
 import mongomock
 from fastapi.testclient import TestClient
-from app import db, worker, transport
-from app.main import app
+
+from app import db, transport, worker
 from app.api.analytics import cached_window
+from app.api.records import SOURCES
+from app.main import app
 
 
 class PlatformTests(unittest.TestCase):
@@ -249,3 +251,35 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(fetch("timeline?end=2025-03-01")["total"], 1)
         self.assertEqual(fetch("source-overlap")["count"], 1)
         self.assertEqual(self.api.get("/api/admin/records").status_code, 403)
+
+    def test_record_analytics_distinguish_empty_period_from_source_failure(self):
+        self.login()
+        for feed in set(SOURCES.values()):
+            self.store.snapshots.insert_one(
+                {"_id": feed, "updated": db.now(), "rows": []}
+            )
+        period = "?start=2020-01-01&end=2020-12-31"
+        routes = ("summary", "timeline", "source-overlap", "hazard-context")
+        for route in routes:
+            response = self.api.get("/api/analytics/" + route + period)
+            self.assertEqual(response.status_code, 200)
+            body = response.json()
+            self.assertEqual(body["incomplete_sources"], [])
+            self.assertEqual(body["period_coverage"]["from"], "2020-01-01")
+            self.assertFalse(body["period_coverage"]["complete"])
+
+        self.store.snapshots.update_one(
+            {"_id": "who"},
+            {"$set": {
+                "error": "TimeoutError",
+                "last_error": "TimeoutError",
+                "rows": [{"country": "Spain", "published": "2025-03-01"}],
+            }},
+        )
+        body = self.api.get("/api/analytics/summary" + period).json()
+        self.assertEqual(body["incomplete_sources"], ["who"])
+        self.assertEqual(body["sources"]["who"]["status"], "stale")
+        self.assertIsInstance(body["sources"]["who"]["age_seconds"], int)
+        self.assertEqual(body["sources"]["who"]["last_error"], "TimeoutError")
+        current = self.api.get("/api/analytics/summary").json()
+        self.assertEqual(current["total_records"], 1)

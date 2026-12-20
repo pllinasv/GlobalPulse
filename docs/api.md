@@ -14,9 +14,9 @@ Admin sources are `countries`, `indicators`, `who`, `cdc`, `travel`, `news`, `di
 
 ## Analytics
 
-All analytics read stored records and require login. `start=YYYY-MM-DD` and `end=YYYY-MM-DD` are optional on the five routes below; an inverted range returns 400. Each of these responses lists `incomplete_sources` so an absent source is visible.
+All analytics read stored records and require login. `start=YYYY-MM-DD` and `end=YYYY-MM-DD` are optional on the five routes below; an inverted range returns 400. Each response includes `sources`, keyed by provider label, with status, last success, age in seconds and last error. `incomplete_sources` lists providers whose snapshots are unavailable or stale; a healthy provider with no matching records is not listed. `period_coverage` echoes the requested dates and marks the period incomplete because only the latest provider snapshots are retained. Empty results cannot establish that no event occurred.
 
-- `GET /api/analytics/summary` returns `total_records`, `by_source`, and `by_country`. Example: `{"total_records":5,"by_source":{"who":3,"gdacs":2},"by_country":{"Spain":4},"incomplete_sources":["world_bank","cdc","cdc_travel","gdelt","usgs"]}`. Counts are stored records, not disease cases.
+- `GET /api/analytics/summary` returns `total_records`, `by_source`, and `by_country`. Example: `{"total_records":5,"by_source":{"who":3,"gdacs":2},"by_country":{"Spain":4},"incomplete_sources":["cdc"],"sources":{"who":{"status":"live","age_seconds":42},"cdc":{"status":"stale","age_seconds":8200}},"period_coverage":{"from":null,"to":null,"complete":false,"reason":"Only the latest provider snapshots are retained; earlier publications may be missing."}}` (other source entries omitted). Counts are stored records, not disease cases.
 - `GET /api/analytics/countries/Spain` compares notice and hazard record counts and includes the latest stored World Bank life expectancy entry. This is geographic context, not a medical risk score.
 - `GET /api/analytics/timeline?start=2026-01-01&end=2026-12-31&page=1&limit=30` aligns daily counts across sources. It returns `items` with a date and per-source counts, plus `total`, `page`, and `limit`.
 - `GET /api/analytics/source-overlap` lists countries with notices from at least two publishers. A shared country alone does not confirm the same outbreak.

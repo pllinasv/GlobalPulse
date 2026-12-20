@@ -4,11 +4,12 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from app.api.auth import admin
+
 from app.api.analytics import paging, result
+from app.api.auth import admin
 from app.api.reports import _published_at
 from app.db import database
-from app.sources import snapshots, rows, INTERVALS
+from app.sources import INTERVALS, metadata, rows, snapshots
 
 router = APIRouter(tags=["analytics"])
 SOURCES = {
@@ -54,7 +55,24 @@ def _rows(country=None, start=None, end=None, source=None):
                     payload=item,
                 )
             )
-    return records
+    return records, docs
+
+
+def coverage(docs, start=None, end=None):
+    state = metadata(docs, dict.fromkeys(SOURCES.values()))
+    sources = {name: state[feed] for name, feed in SOURCES.items()}
+    return {
+        "sources": sources,
+        "incomplete_sources": [
+            name for name, details in sources.items() if details["status"] != "live"
+        ],
+        "period_coverage": {
+            "from": start,
+            "to": end,
+            "complete": False,
+            "reason": "Only the latest provider snapshots are retained; earlier publications may be missing.",
+        },
+    }
 
 
 @router.get("/admin/records", dependencies=[Depends(admin)])
@@ -62,7 +80,7 @@ def records(source: str | None = None, pages=Depends(paging)):
     """Inspect normalized records from the most recent successful snapshots."""
     if source is not None and source not in SOURCES:
         raise HTTPException(400, "Unknown source")
-    data = _rows(source=source)
+    data, _ = _rows(source=source)
     data.sort(
         key=lambda r: r["stored_at"] or datetime.min.replace(tzinfo=timezone.utc),
         reverse=True,
@@ -83,20 +101,15 @@ def source_health():
     }
 
 
-def _incomplete(rows: list[dict]) -> list[str]:
-    present = {row["source"] for row in rows}
-    return [source for source in SOURCES if source not in present]
-
-
 @router.get("/analytics/summary")
 def record_summary(start: date | None = None, end: date | None = None) -> dict:
     """Stored record counts by source and country; counts are reports, not disease cases."""
-    rows = _rows(start=start, end=end)
+    rows, docs = _rows(start=start, end=end)
     return {
+        **coverage(docs, start, end),
         "total_records": len(rows),
         "by_source": dict(Counter(row["source"] for row in rows)),
         "by_country": dict(Counter(row["country"] for row in rows if row["country"])),
-        "incomplete_sources": _incomplete(rows),
     }
 
 
@@ -107,13 +120,14 @@ def country_context(
     """Compare source notices, hazards and the latest stored World Bank life expectancy."""
     if not country or len(country) > 120:
         raise HTTPException(400, "Invalid country")
-    rows = _rows(country, start, end)
+    rows, docs = _rows(country, start, end)
     indicator = max(
         (row["payload"] for row in rows if row["source"] == "world_bank"),
         key=lambda item: int(item["year"]),
         default=None,
     )
     return {
+        **coverage(docs, start, end),
         "country": country,
         "notice_count": sum(
             row["source"] in ("who", "cdc", "cdc_travel") for row in rows
@@ -121,7 +135,6 @@ def country_context(
         "event_count": sum(row["source"] in ("gdelt", "gdacs", "usgs") for row in rows),
         "life_expectancy": indicator,
         "by_source": dict(Counter(row["source"] for row in rows)),
-        "incomplete_sources": _incomplete(rows),
     }
 
 
@@ -133,7 +146,7 @@ def timeline(
     limit: int = Query(30, ge=1, le=100),
 ) -> dict:
     """Daily counts aligned across all stored sources."""
-    rows = _rows(start=start, end=end)
+    rows, docs = _rows(start=start, end=end)
     days: dict[str, Counter] = defaultdict(Counter)
     for row in rows:
         if row["published"]:
@@ -142,18 +155,18 @@ def timeline(
         {"date": day, "counts": dict(counts)} for day, counts in sorted(days.items())
     ]
     return {
+        **coverage(docs, start, end),
         "items": items[(page - 1) * limit : page * limit],
         "total": len(items),
         "page": page,
         "limit": limit,
-        "incomplete_sources": _incomplete(rows),
     }
 
 
 @router.get("/analytics/source-overlap")
 def source_overlap(start: date | None = None, end: date | None = None) -> dict:
     """Countries listed by more than one notice publisher; this is not case confirmation."""
-    rows = _rows(start=start, end=end)
+    rows, docs = _rows(start=start, end=end)
     by_country: dict[str, set[str]] = defaultdict(set)
     for row in rows:
         if row["source"] in ("who", "cdc", "cdc_travel") and row["country"]:
@@ -164,9 +177,9 @@ def source_overlap(start: date | None = None, end: date | None = None) -> dict:
         if len(sources) > 1
     ]
     return {
+        **coverage(docs, start, end),
         "items": items,
         "count": len(items),
-        "incomplete_sources": _incomplete(rows),
     }
 
 
@@ -178,7 +191,7 @@ def hazard_context(
     limit: int = Query(20, ge=1, le=100),
 ) -> dict:
     """Country and date overlap of notices and hazards within 30 days; no causal claim."""
-    rows = _rows(start=start, end=end)
+    rows, docs = _rows(start=start, end=end)
     notices = [
         row
         for row in rows
@@ -204,9 +217,9 @@ def hazard_context(
                     }
                 )
     return {
+        **coverage(docs, start, end),
         "items": pairs[(page - 1) * limit : page * limit],
         "total": len(pairs),
         "page": page,
         "limit": limit,
-        "incomplete_sources": _incomplete(rows),
     }
