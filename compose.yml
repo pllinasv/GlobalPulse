@@ -51,6 +51,7 @@ services:
         }
         quit(1)
   ingestion:
+    networks: [private, providers]
     <<: *app
     command: ["python", "-m", "app.worker"]
     environment:
@@ -64,17 +65,30 @@ services:
       <<: *env
       GRPC_SECRET: ${GRPC_SECRET:?Run ./start.sh}
       JWT_SECRET: ${JWT_SECRET:?Run ./start.sh}
+      ANALYTICS_CACHE_SECONDS: ${ANALYTICS_CACHE_SECONDS:-10}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run ./start.sh}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       UI_ORIGIN: http://localhost:${WEB_PORT:-3000}
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+  quantum:
+    networks: [private, providers]
+    <<: *app
+    build: ./quantum
+    image: globalpulse-quantum:local
+    environment:
+      <<: *env
+      IBM_ENABLED: ${IBM_ENABLED:-false}
+      IBM_JOB_LIMIT: ${IBM_JOB_LIMIT:-0}
+      IBM_API_KEY: ${IBM_API_KEY:-}
+      IBM_INSTANCE: ${IBM_INSTANCE:-}
   web:
     build: ./frontend
     restart: unless-stopped
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     depends_on: [api]
 networks:
+  providers: {}
   private: {internal: true}
 volumes:
   db1:

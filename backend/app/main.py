@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 from starlette.exceptions import HTTPException
-from app.api import auth, health, reports, events, etl
+from app.api import auth, health, reports, events, etl, analytics, quantum
 from app.db import database, now
 from starlette.concurrency import run_in_threadpool
 
@@ -101,7 +101,7 @@ async def audit(request: Request, call_next):
     return response
 
 
-for router in (health.router, auth.router, etl.router):
+for router in (health.router, auth.router, etl.router, quantum.router):
     app.include_router(router, prefix="/api")
-for router in (reports.router, events.router):
+for router in (reports.router, events.router, analytics.router):
     app.include_router(router, prefix="/api", dependencies=[Depends(auth.current)])

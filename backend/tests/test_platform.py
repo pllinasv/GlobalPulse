@@ -1,0 +1,188 @@
+import os
+import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
+
+import mongomock
+from fastapi.testclient import TestClient
+from app import db, worker, transport
+from app.main import app
+from app.api.analytics import cached_window
+
+
+class PlatformTests(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(
+            os.environ,
+            JWT_SECRET="t" * 40,
+            ADMIN_EMAIL="test-admin@example.org",
+            ADMIN_PASSWORD="local-password-for-tests",
+            ANALYTICS_CACHE_SECONDS="0",
+        )
+        env.start()
+        self.addCleanup(env.stop)
+        self.store = mongomock.MongoClient(tz_aware=True).test
+        db.database.cache_clear()
+        client = patch.object(
+            db,
+            "MongoClient",
+            return_value=type(
+                "Pool", (), {"get_default_database": lambda s: self.store}
+            )(),
+        )
+        client.start()
+        self.addCleanup(client.stop)
+        self.addCleanup(db.database.cache_clear)
+        self.addCleanup(cached_window.cache_clear)
+        self.env = patch.dict(os.environ, MONGO_URI="mongodb://localhost/test")
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.api = self.enterContext(TestClient(app))
+        self.info = {"email": "user@example.org", "password": "testing-only-123"}
+        self.user = self.api.post(
+            "/api/auth/register", json=dict(self.info, name="Visitor")
+        ).json()
+
+    def login(self, admin=False):
+        form = (
+            {
+                "email": os.environ["ADMIN_EMAIL"],
+                "password": os.environ["ADMIN_PASSWORD"],
+            }
+            if admin
+            else self.info
+        )
+        res = self.api.post("/api/auth/login", json=form)
+        self.assertEqual(res.status_code, 200, res.text[:100])
+        return res.json()
+
+    def test_bad_password_and_missing_account(self):
+        responses = [
+            self.api.post("/api/auth/login", json={"email": mail, "password": "bad"})
+            for mail in ("user@example.org", "missing@example.org")
+        ]
+        self.assertEqual([r.status_code for r in responses], [401, 401])
+        self.assertEqual(*[r.json()["error"]["message"] for r in responses])
+
+    def test_rotate_and_logout(self):
+        old = self.login()["refresh_token"]
+        self.assertEqual(self.api.post("/api/auth/refresh").status_code, 200)
+        self.assertEqual(
+            self.api.post("/api/auth/refresh", json={"refresh_token": old}).status_code,
+            401,
+        )
+        self.assertEqual(self.api.post("/api/auth/logout").status_code, 204)
+        self.assertEqual(self.api.get("/api/auth/me").status_code, 401)
+
+    def test_access_controls(self):
+        self.assertEqual(self.api.get("/api/reports").status_code, 401)
+        self.login()
+        self.assertEqual(self.api.get("/api/users").status_code, 403)
+        self.assertEqual(
+            self.api.post(
+                "/api/etl/who/run", headers={"Idempotency-Key": "test"}
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.api.get("/api/users/other").status_code, 403)
+        self.assertEqual(
+            self.api.put(
+                "/api/users/" + self.user["id"], json={"role": "admin"}
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.api.post(
+                "/api/auth/register", json=dict(self.info, name="U", role="admin")
+            ).status_code,
+            403,
+        )
+        self.assertEqual(self.api.post("/api/quantum/jobs", json={}).status_code, 403)
+
+    def test_admin_and_revocation(self):
+        member = self.login()
+        self.login(True)
+        path = "/api/users/" + self.user["id"]
+        self.assertEqual(self.api.get("/api/users?role=user").json()["total"], 1)
+        self.assertEqual(
+            self.api.put(path + "/role", json={"role": "admin"}).status_code, 200
+        )
+        self.assertEqual(
+            self.api.get(
+                "/api/auth/me",
+                headers={"Authorization": "Bearer " + member["access_token"]},
+            ).status_code,
+            401,
+        )
+        self.assertEqual(self.api.delete(path).status_code, 204)
+        self.assertEqual(self.api.get(path).status_code, 404)
+
+    def test_etl_idempotence_and_failure(self):
+        row = {
+            "id": "ESP",
+            "name": "Spain",
+            "region": {"id": "ECS"},
+            "latitude": "40",
+            "longitude": "-3",
+        }
+        for n in range(3):
+            run = {"_id": str(n), "source": "countries"}
+            self.store.runs.insert_one(run)
+            with patch(
+                "app.api.reports._get_json",
+                return_value=[{}, [row, row]],
+                side_effect=TimeoutError if n == 2 else None,
+            ):
+                worker.execute(run)
+        doc = self.store.snapshots.find_one()
+        self.assertEqual(len(doc["rows"]), 1)
+        self.assertEqual(doc["error"], "TimeoutError")
+        self.assertEqual(self.store.runs.count_documents({"status": "done"}), 2)
+
+    def test_analytics_and_limits(self):
+        self.login()
+        for src in ["who", "travel"]:
+            self.store.snapshots.insert_one(
+                {
+                    "_id": src,
+                    "updated": db.now(),
+                    "rows": [
+                        {
+                            "country": "Spain",
+                            "code": "ESP",
+                            "region": "Europe",
+                            "published": "2025-03-01",
+                        }
+                    ],
+                }
+            )
+        for path in [
+            "global-summary",
+            "trends",
+            "country-profile",
+            "source-comparison",
+            "regional-comparison",
+        ]:
+            self.assertEqual(self.api.get("/api/analytics/" + path).status_code, 200)
+        self.assertTrue(
+            self.api.get("/api/analytics/source-comparison").json()["items"][0]["both"]
+        )
+        self.assertEqual(
+            self.api.get("/api/analytics/global-summary?country=ESP").json()["notices"],
+            2,
+        )
+        self.assertEqual(
+            self.api.get("/api/analytics/trends?start=2026-01-01").json()["total"], 0
+        )
+        self.assertEqual(self.api.get("/api/analytics/trends?limit=0").status_code, 400)
+
+    @patch("app.transport.time.sleep")
+    def test_retry_rules(self, sleep):
+        for status, attempts in [(400, 1), (429, 3), (503, 3)]:
+            with patch(
+                "app.transport.urlopen",
+                side_effect=HTTPError("test", status, "test", {}, None),
+            ) as call:
+                with self.assertRaises(OSError):
+                    transport.read("test")
+                self.assertEqual(call.call_count, attempts)
