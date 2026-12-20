@@ -1,0 +1,85 @@
+services:
+  yb1:
+    image: yugabytedb/yugabyte:2026.1.3.3-b3
+    hostname: yb1
+    command: ["bin/yugabyted", "start", "--base_dir=/home/yugabyte/yb_data", "--background=false"]
+    volumes:
+      - yb1_data:/home/yugabyte/yb_data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bin/ysqlsh", "-h", "127.0.0.1", "-U", "yugabyte", "-d", "yugabyte", "-c", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  yb2:
+    image: yugabytedb/yugabyte:2026.1.3.3-b3
+    hostname: yb2
+    command: ["bin/yugabyted", "start", "--join=yb1", "--base_dir=/home/yugabyte/yb_data", "--background=false"]
+    volumes:
+      - yb2_data:/home/yugabyte/yb_data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bin/ysqlsh", "-h", "127.0.0.1", "-U", "yugabyte", "-d", "yugabyte", "-c", "SELECT 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      yb1:
+        condition: service_healthy
+  yb3:
+    image: yugabytedb/yugabyte:2026.1.3.3-b3
+    hostname: yb3
+    command: ["bin/yugabyted", "start", "--join=yb1", "--base_dir=/home/yugabyte/yb_data", "--background=false"]
+    volumes:
+      - yb3_data:/home/yugabyte/yb_data
+    restart: unless-stopped
+    depends_on:
+      yb2:
+        condition: service_healthy
+  db-init:
+    image: yugabytedb/yugabyte:2026.1.3.3-b3
+    command: ["sh", "/scripts/init_yugabyte.sh"]
+    volumes:
+      - ./scripts/init_yugabyte.sh:/scripts/init_yugabyte.sh:ro
+    depends_on:
+      - yb1
+      - yb2
+      - yb3
+  ingestion:
+    build: ./backend
+    command: ["/app/.venv/bin/python", "-m", "app.ingestion_server"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://yugabyte@yb1:5433/globalpulse
+      INGESTION_SHARED_SECRET: ${INGESTION_SHARED_SECRET}
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://yugabyte@yb1:5433/globalpulse
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      INGESTION_GRPC_URL: ingestion:50051
+      INGESTION_SHARED_SECRET: ${INGESTION_SHARED_SECRET}
+      ENABLE_IBM_HARDWARE: ${ENABLE_IBM_HARDWARE:-0}
+      IBM_QUANTUM_API_KEY: ${IBM_QUANTUM_API_KEY:-}
+      IBM_QUANTUM_INSTANCE: ${IBM_QUANTUM_INSTANCE:-}
+    depends_on:
+      ingestion:
+        condition: service_started
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+volumes:
+  yb1_data:
+  yb2_data:
+  yb3_data:
