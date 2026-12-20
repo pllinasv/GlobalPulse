@@ -1,0 +1,90 @@
+[
+  {
+    "cache_seconds": 0,
+    "duration_seconds": 60,
+    "measurements": [
+      {
+        "endpoint": "global-summary",
+        "vus": 10,
+        "med": 14.870791,
+        "p(95)": 46.220388099999994,
+        "errors": 0,
+        "requests": 1379
+      },
+      {
+        "endpoint": "trends",
+        "vus": 10,
+        "med": 13.240042,
+        "p(95)": 37.66129609999999,
+        "errors": 0,
+        "requests": 1379
+      }
+    ]
+  },
+  {
+    "cache_seconds": 0,
+    "duration_seconds": 60,
+    "measurements": [
+      {
+        "endpoint": "global-summary",
+        "vus": 30,
+        "med": 9.2919585,
+        "p(95)": 62.63794379999995,
+        "errors": 0,
+        "requests": 4078
+      },
+      {
+        "endpoint": "trends",
+        "vus": 30,
+        "p(95)": 56.223082999999995,
+        "med": 9.331770500000001,
+        "errors": 0,
+        "requests": 4078
+      }
+    ]
+  },
+  {
+    "cache_seconds": 10,
+    "duration_seconds": 60,
+    "measurements": [
+      {
+        "endpoint": "global-summary",
+        "vus": 10,
+        "med": 29.3510835,
+        "p(95)": 48.97478329999999,
+        "errors": 0,
+        "requests": 1350
+      },
+      {
+        "endpoint": "trends",
+        "vus": 10,
+        "p(95)": 26.0129394,
+        "med": 16.327979,
+        "errors": 0,
+        "requests": 1350
+      }
+    ]
+  },
+  {
+    "cache_seconds": 10,
+    "duration_seconds": 60,
+    "measurements": [
+      {
+        "endpoint": "global-summary",
+        "vus": 30,
+        "med": 9.595041,
+        "p(95)": 36.83185799999999,
+        "errors": 0,
+        "requests": 4225
+      },
+      {
+        "endpoint": "trends",
+        "vus": 30,
+        "med": 9.118583,
+        "p(95)": 34.53169999999998,
+        "errors": 0,
+        "requests": 4225
+      }
+    ]
+  }
+]
