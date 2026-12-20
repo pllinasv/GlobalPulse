@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Globe2,
@@ -227,19 +227,19 @@ export default function Preview() {
             v === "unavailable" &&
             (tab === 1 ? k === "indicator_status" : k !== "indicator_status"),
         );
-  const grouped = new Map<string, number>();
-  for (const item of matches) {
-    const name = item.country;
-    grouped.set(name, (grouped.get(name) || 0) + 1);
-  }
-  const ranked = Array.from(grouped).sort((a, b) => b[1] - a[1]);
+  const ranked = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const item of matches) grouped.set(item.country, (grouped.get(item.country) || 0) + 1);
+    return Array.from(grouped).sort((a, b) => b[1] - a[1]);
+  }, [matches]);
+  const ranks = useMemo(() => ranked.map(([name]) => name), [ranked]);
   const top = ranked.slice(0, 6);
   const sources = Array.from(new Set(matches.map((m) => m.source)));
-  function choose(p: Point | null) {
+  const choose = useCallback((p: Point | null) => {
     select(p);
     open(!!p);
     play(false);
-  }
+  }, []);
   function reset(t: number) {
     play(false);
     seek(null);
@@ -308,7 +308,7 @@ export default function Preview() {
               tab={tab}
               items={matches}
               points={points}
-              ranks={ranked.map(([name]) => name)}
+              ranks={ranks}
               choose={choose}
             />
             <div className="layers">

@@ -39,18 +39,6 @@ const Base = memo(function Base() {
         fill="none"
         vectorEffect="non-scaling-stroke"
       />
-      {[13, 7, 3].map((w) => (
-        <path
-          key={w}
-          d={coast}
-          stroke="#718b68"
-          opacity=".055"
-          strokeWidth={w}
-          vectorEffect="non-scaling-stroke"
-          fill="none"
-          strokeLinejoin="round"
-        />
-      ))}
       <g fill="url(#land)" stroke="#a8b1a3" strokeWidth=".7">
         {shape.map(({ d, name }) => (
           <path
@@ -74,7 +62,7 @@ const Base = memo(function Base() {
     </>
   );
 });
-export default function Network({ items, points, ranks, choose, tab }: Props) {
+const Network = memo(function Network({ items, points, ranks, choose, tab }: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const contentRef = useRef<SVGGElement>(null);
   const [view, setView] = useState(zoomIdentity);
@@ -85,6 +73,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
     () =>
       zoom<SVGSVGElement, unknown>()
         .scaleExtent([1, 32])
+        .duration(0)
         .filter((event) => event.type === "wheel" || event.type === "dblclick")
         .translateExtent([
           [-80, -70],
@@ -389,7 +378,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
             )}
           </g>
         </svg>
-        <span className="credit">Natural Earth · 1:50m</span>
+        <span className="credit">Natural Earth · 1:110m</span>
         {groups.some((g) => g.places > 1) && (
           <span className="cluster-note">
             Select a dotted ring to zoom into nearby locations
@@ -439,4 +428,5 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
       )}
     </>
   );
-}
+});
+export default Network;
