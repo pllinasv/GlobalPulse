@@ -7,9 +7,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from email.utils import parsedate_to_datetime
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from fastapi import APIRouter, HTTPException
+from app.http_client import open_with_retry
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+from app.db import engine, records
 
 router = APIRouter(tags=["reports"])
 WORLD_BANK_URL = "https://api.worldbank.org/v2/country"
@@ -18,6 +22,23 @@ WHO_REPORTS_URL = "https://www.who.int/emergencies/disease-outbreak-news"
 CDC_OUTBREAKS_URL = "https://tools.cdc.gov/api/v2/resources/media/281321.rss"
 CDC_TRAVEL_URL = "https://wwwnc.cdc.gov/travel/rss/notices.xml"
 _cache: dict[str, tuple[datetime, object]] = {}
+
+
+def _stored(source: str) -> list[dict]:
+    try:
+        with engine.connect() as connection:
+            return [row[0] for row in connection.execute(select(records.c.payload).where(records.c.source == source))]
+    except SQLAlchemyError:
+        return []
+
+
+def _stored_age(source: str) -> int | None:
+    try:
+        with engine.connect() as connection:
+            latest = connection.scalar(select(func.max(records.c.stored_at)).where(records.c.source == source))
+        return int((datetime.now(timezone.utc).replace(tzinfo=None) - latest.replace(tzinfo=None)).total_seconds()) if latest else None
+    except SQLAlchemyError:
+        return None
 
 # Compact offline centroids keep the map navigable during a provider outage.
 _OFFLINE_COUNTRIES = [
@@ -46,13 +67,13 @@ def _offline_countries() -> list[dict]:
 
 def _get_json(url: str, params: dict[str, str | list[str]]) -> object:
     request = Request(f"{url}?{urlencode(params, doseq=True)}", headers={"User-Agent": "GlobalPulse/0.1 (health report pilot)"})
-    with urlopen(request, timeout=12) as response:
+    with open_with_retry(request, timeout=12) as response:
         return json.load(response)
 
 
 def _get_xml(url: str) -> ET.Element:
     request = Request(url, headers={"User-Agent": "GlobalPulse/0.1 (outbreak notice pilot)"})
-    with urlopen(request, timeout=12) as response:
+    with open_with_retry(request, timeout=12) as response:
         return ET.fromstring(response.read())
 
 
@@ -245,6 +266,22 @@ def list_reports() -> dict:
     reports, report_status = result("who", (OSError, ValueError, json.JSONDecodeError))
     cdc_reports, cdc_status = result("cdc", (OSError, ValueError, ET.ParseError))
     travel_reports, travel_status = result("travel", (OSError, ValueError, ET.ParseError))
+    if indicator_status == "unavailable":
+        indicators = _stored("world_bank")
+        if indicators:
+            indicator_status = "stored"
+    if report_status == "unavailable":
+        reports = _stored("who")
+        if reports:
+            report_status = "stored"
+    if cdc_status == "unavailable":
+        cdc_reports = _stored("cdc")
+        if cdc_reports:
+            cdc_status = "stored"
+    if travel_status == "unavailable":
+        travel_reports = _stored("cdc_travel")
+        if travel_reports:
+            travel_status = "stored"
     # Cross-source matches require the same country and at least one disease-specific title term.
     reports = [report.copy() for report in reports]
     for who_report in reports:
@@ -261,7 +298,8 @@ def list_reports() -> dict:
     return {"status": overall_status, "countries": countries, "country_status": country_status,
             "indicators": indicators, "indicator_status": indicator_status,
             "reports": reports, "report_status": report_status, "cdc_status": cdc_status,
-            "travel_status": travel_status}
+            "travel_status": travel_status,
+            "stored_age_seconds": {source: _stored_age(source) for source in ("world_bank", "who", "cdc", "cdc_travel")}}
 
 
 def _life_expectancy_history(code: str) -> list[dict]:
