@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
@@ -270,6 +271,9 @@ export default function Preview() {
               {i ? "Simulations" : "Explorer"}
             </button>
           ))}
+          <Link className="portal-link" href="/dashboard">
+            Dashboard
+          </Link>
         </nav>
         <span>
           <Radio size={16} />
