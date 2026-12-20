@@ -186,3 +186,37 @@ class PlatformTests(unittest.TestCase):
                 with self.assertRaises(OSError):
                     transport.read("test")
                 self.assertEqual(call.call_count, attempts)
+
+    def test_quantum_requires_aligned_samples(self):
+        self.login(True)
+        form = {"items": ["ESP", "FRA", "IND", "USA"], "start": 2020, "end": 2024}
+        self.assertEqual(self.api.post("/api/quantum/jobs", json=form).status_code, 400)
+        rows = [
+            {"code": code, "year": "2022", "value": 70 + n}
+            for n, code in enumerate(form["items"])
+        ]
+        self.store.snapshots.insert_one({"_id": "indicators", "rows": rows})
+        response = self.api.post("/api/quantum/jobs", json=form)
+        self.assertEqual(response.status_code, 202)
+        saved = self.api.get("/api/quantum/jobs/" + response.json()["id"]).json()
+        self.assertEqual(saved["status"], "queued")
+        self.assertEqual(saved["years"], [2022])
+        self.assertEqual(saved["means"], [70, 71, 72, 73])
+
+    def test_run_key_replays_original_id(self):
+        with patch.object(worker.pool, "submit") as submit:
+            first = worker.start("cdc", "key")
+            again = worker.start("cdc", "key")
+            self.assertEqual(first["_id"], again["_id"])
+            self.assertEqual(submit.call_count, 1)
+
+    def test_request_id_and_api_examples(self):
+        response = self.api.get("/api/analytics/trends")
+        self.assertEqual(
+            response.headers["x-request-id"], response.json()["error"]["request_id"]
+        )
+        for operations in app.openapi()["paths"].values():
+            for operation in operations.values():
+                for code, schema in operation["responses"].items():
+                    if code in ("200", "201", "202"):
+                        self.assertIn("example", next(iter(schema["content"].values())))

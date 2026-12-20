@@ -18,7 +18,10 @@ function Chart({ rows }: { rows: Row[] }) {
     1,
     ...rows.flatMap((r) => [Number(r.cdc), Number(r.who)]),
   );
-  const x = (i: number) => 36 + (528 * i) / Math.max(1, rows.length - 1);
+  const first = Number(rows[0].year);
+  const span = Number(rows[rows.length - 1].year) - first;
+  const x = (i: number) =>
+    span ? 36 + (528 * (Number(rows[i].year) - first)) / span : 300;
   const y = (n: number) => 158 - (n / max) * 125;
   return (
     <section className="panel">
