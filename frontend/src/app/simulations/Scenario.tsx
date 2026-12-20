@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { defaults, simulate, limit, type Mode, type Settings } from "./model";
+import {
+  demos,
+  defaults,
+  simulate,
+  limit,
+  type Mode,
+  type Settings,
+} from "./model";
+import Trends from "./Trends";
 import Island from "./Island";
 import "./sim.css";
 
@@ -82,6 +90,10 @@ export default function Scenario({ mode }: { mode: Mode }) {
       setError("Could not update saved runs. Check browser storage.");
     }
   }
+  const [beforeDemo, restore] = useState<Run | null>(null);
+  const [demo, setDemo] = useState("");
+  const options = demos(mode);
+  const baseline = useMemo(() => simulate(mode, defaults[mode]), [mode]);
   const current = { settings, turn, id: 0 };
   const rows = [
     unit,
@@ -90,10 +102,14 @@ export default function Scenario({ mode }: { mode: Mode }) {
     fire ? "Peak burning" : "Peak infected",
   ];
   const snapshots = useMemo(
-    () => saved.map((run) => results(run, simulate(mode, run.settings))),
+    () =>
+      saved.map((run) => {
+        const history = simulate(mode, run.settings).slice(0, run.turn + 1);
+        return { history, values: results(run, history) };
+      }),
     [saved, mode],
   );
-  const columns = [results(current, frames), ...snapshots];
+  const columns = [results(current, frames), ...snapshots.map((s) => s.values)];
   return (
     <section>
       <div className="lab-title">
@@ -114,6 +130,59 @@ export default function Scenario({ mode }: { mode: Mode }) {
           Save scenario
         </button>
       </div>
+      <div className="demo-controls">
+        <label>
+          Demo
+          <select
+            aria-label="Demo scenario"
+            value={demo}
+            onChange={(e) => {
+              const preset = options.find(
+                (item) => item.name === e.target.value,
+              );
+              if (!preset) {
+                if (beforeDemo) {
+                  setSettings(beforeDemo.settings);
+                  seek(beforeDemo.turn);
+                }
+                restore(null);
+                setDemo("");
+                return;
+              }
+              if (!beforeDemo) restore(current);
+              setDemo(preset.name);
+              setSettings(preset.settings);
+              seek(Math.min(20, simulate(mode, preset.settings).length - 1));
+            }}
+          >
+            <option value="">
+              {beforeDemo ? "Return to my run" : "Choose a demo"}
+            </option>
+            {options.map((o) => (
+              <option key={o.name}>{o.name}</option>
+            ))}
+          </select>
+        </label>
+        <a href="#compare">View comparison ↓</a>
+      </div>
+      {beforeDemo && (
+        <p className="demo-info">
+          {demo} ·{" "}
+          {Object.entries(settings)
+            .filter(([k, v]) => v !== (defaults[mode] as Settings)[k])
+            .map(
+              ([k, v]) =>
+                k +
+                " changed from " +
+                (defaults[mode] as Settings)[k] +
+                " to " +
+                v +
+                (k === "Recovery time" ? " days" : "%"),
+            )
+            .join(", ")}
+          . Compare with the default run below.
+        </p>
+      )}
       <div className="workspace">
         <div className="field">
           <div className="island">
@@ -213,6 +282,8 @@ export default function Scenario({ mode }: { mode: Mode }) {
                   value={value}
                   onChange={(e) => {
                     seek(0);
+                    setDemo("");
+                    restore(null);
                     setSettings({ ...settings, [name]: +e.target.value });
                   }}
                 />
@@ -239,7 +310,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
           </details>
         </aside>
       </div>
-      <div className="compare">
+      <div className="compare" id="compare">
         <h2>Compare scenarios</h2>
         <p aria-live="polite">
           {saved.length} of 4 saved in this browser.{" "}
@@ -247,6 +318,19 @@ export default function Scenario({ mode }: { mode: Mode }) {
             ? "Remove a run to save another."
             : "Save a snapshot, then change settings to compare outcomes at the same time."}
         </p>
+        <Trends
+          fire={fire}
+          series={[
+            { label: demo || "Current", frames: frames.slice(0, turn + 1) },
+            ...(beforeDemo
+              ? [{ label: "Default", frames: baseline.slice(0, turn + 1) }]
+              : []),
+            ...snapshots.map((s, i) => ({
+              label: "Run " + (saved.length - i),
+              frames: s.history,
+            })),
+          ]}
+        />
         {error && <p role="alert">{error}</p>}
         {saved.length > 0 && (
           <div className="table-scroll">
@@ -281,6 +365,8 @@ export default function Scenario({ mode }: { mode: Mode }) {
                     <td key={run.id}>
                       <button
                         onClick={() => {
+                          setDemo("");
+                          restore(null);
                           setSettings(run.settings);
                           seek(run.turn);
                         }}
