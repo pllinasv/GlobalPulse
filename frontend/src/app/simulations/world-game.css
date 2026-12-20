@@ -51,6 +51,8 @@
 .world-map-country.playable:focus-visible { stroke: #fff7c8; stroke-width: 4; outline: none; }
 .world-map-country.selected { stroke: var(--game-accent); stroke-width: 4; }
 .world-map-coast { fill: none; stroke: #8ca99a; stroke-width: 1; opacity: .55; pointer-events: none; vector-effect: non-scaling-stroke; }
+.world-spread-arrow { fill: none; stroke: #ffb279; stroke-width: 3; stroke-dasharray: 8 7; opacity: 0; vector-effect: non-scaling-stroke; animation: spread-arrival 1.8s ease-out forwards; }
+@keyframes spread-arrival { 0% { opacity: 0; stroke-dashoffset: 45; } 20%, 72% { opacity: .95; } 100% { opacity: 0; stroke-dashoffset: 0; } }
 .world-map-marker { cursor: pointer; }
 .world-map-marker circle { fill: var(--game-bg); stroke: var(--game-accent); stroke-width: 3; }
 .world-map-marker circle.reached { fill: #f7835a; stroke: #fff4d8; }
@@ -74,6 +76,7 @@
 .world-choice span { display: grid; gap: 4px; }
 .world-choice strong { font-size: 13px; }
 .world-choice small { color: var(--game-muted); font-size: 11px; line-height: 1.35; }
+.world-choice small.world-choice-effect { color: var(--game-accent); font-weight: 700; }
 .world-choice b { flex: 0 0 auto; font-size: 11px; color: var(--game-accent); }
 .world-game .world-choice:disabled { opacity: .45; cursor: not-allowed; }
 .world-game .world-main-action { display: block; width: 100%; background: var(--game-accent); color: #172a26; border: 1px solid var(--game-accent); border-radius: 10px; padding: 14px; font-weight: 800; }

@@ -94,13 +94,6 @@ export default function Scenario({ mode }: { mode: Mode }) {
   const [demo, setDemo] = useState("");
   const options = demos(mode);
   const baseline = useMemo(() => simulate(mode, defaults[mode]), [mode]);
-  const current = { settings, turn, id: 0 };
-  const rows = [
-    unit,
-    ...Object.keys(settings),
-    fire ? "Total affected cells" : "Total infected to date",
-    fire ? "Peak burning" : "Peak infected",
-  ];
   const snapshots = useMemo(
     () =>
       saved.map((run) => {
@@ -109,6 +102,20 @@ export default function Scenario({ mode }: { mode: Mode }) {
       }),
     [saved, mode],
   );
+  const demoFrames = useMemo(() => demo ? simulate(mode, settings) : null, [demo, mode, settings]);
+  const displayTurn = demoFrames ? demoFrames.length - 1 : turn;
+  const comparisonSeries = [
+    { label: demo || "Current run", frames: (demoFrames ?? frames).slice(0, displayTurn + 1) },
+    ...(beforeDemo ? [{ label: "Default run", frames: baseline.slice(0, displayTurn + 1) }] : []),
+    ...snapshots.map((snapshot, i) => ({ label: "Saved run " + (saved.length - i), frames: snapshot.history })),
+  ];
+  const current = { settings, turn, id: 0 };
+  const rows = [
+    unit,
+    ...Object.keys(settings),
+    fire ? "Total affected cells" : "Total infected to date",
+    fire ? "Peak burning" : "Peak infected",
+  ];
   const columns = [results(current, frames), ...snapshots.map((s) => s.values)];
   return (
     <section>
@@ -132,7 +139,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
       </div>
       <div className="demo-controls">
         <label>
-          Demo
+          Preset demonstration
           <select
             aria-label="Demo scenario"
             value={demo}
@@ -163,7 +170,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
             ))}
           </select>
         </label>
-        <a href="#compare">View comparison ↓</a>
+        <a href="#compare">Compare the preset ↓</a>
       </div>
       {beforeDemo && (
         <p className="demo-info">
@@ -180,7 +187,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
                 (k === "Recovery time" ? " days" : "%"),
             )
             .join(", ")}
-          . Compare with the default run below.
+          . This preset changes the settings, then shows the comparison at {unit.toLowerCase()} {displayTurn}. Return to your saved setup with the menu above.
         </p>
       )}
       <div className="workspace">
@@ -318,19 +325,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
             ? "Remove a run to save another."
             : "Save a snapshot, then change settings to compare outcomes at the same time."}
         </p>
-        <Trends
-          fire={fire}
-          series={[
-            { label: demo || "Current", frames: frames.slice(0, turn + 1) },
-            ...(beforeDemo
-              ? [{ label: "Default", frames: baseline.slice(0, turn + 1) }]
-              : []),
-            ...snapshots.map((s, i) => ({
-              label: "Run " + (saved.length - i),
-              frames: s.history,
-            })),
-          ]}
-        />
+        <Trends fire={fire} series={comparisonSeries} />
         {error && <p role="alert">{error}</p>}
         {saved.length > 0 && (
           <div className="table-scroll">

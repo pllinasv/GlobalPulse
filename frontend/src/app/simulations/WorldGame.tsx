@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { coast, grid, height, project, shape, width } from "../preview/geography";
 import { advance, cost, newGame, places, type Choice, type Game } from "./world-game";
 import "./world-game.css";
@@ -18,6 +18,12 @@ export default function WorldGame() {
   const [game, setGame] = useState<Game | null>(null);
   const [selected, setSelected] = useState("ESP");
   const [choice, setChoice] = useState<Choice>("routes");
+  const [arrivals, setArrivals] = useState<string[]>([]);
+  useEffect(() => {
+    if (!arrivals.length) return;
+    const timer = setTimeout(() => setArrivals([]), 1800);
+    return () => clearTimeout(timer);
+  }, [arrivals]);
   const focus = places.find((place) => place.id === selected)!;
   const reached = game ? Object.values(game.spread).filter(Boolean).length : 0;
   const level = game?.spread[selected] ?? 0;
@@ -31,7 +37,10 @@ export default function WorldGame() {
 
   function next() {
     if (!game || !able) return;
-    setGame(advance(game, choice));
+    const updated = advance(game, choice);
+    const newlyReached = places.filter((place) => !game.spread[place.id] && updated.spread[place.id]).map((place) => place.id);
+    setArrivals(newlyReached);
+    setGame(updated);
   }
 
   function reset() {
@@ -63,7 +72,21 @@ export default function WorldGame() {
           <div className="world-map-top"><span>WORLD MAP</span><span>{game ? `DAY ${game.day}` : "CHOOSE A START"}</span></div>
           <svg className="world-game-map" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="World map showing fictional outbreak spread by country">
             <path d={grid} className="world-map-grid" />
-            {shape.map(({ name, d }) => {
+                <defs><marker id="outbreak-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb279" /></marker></defs>
+                {game && places.flatMap((place) => {
+                  if (!game.spread[place.id]) return [];
+                  const from = project([place.lng, place.lat]);
+                  return place.links.flatMap((target) => {
+                    if (!arrivals.includes(target)) return [];
+                    const destination = places.find((candidate) => candidate.id === target)!;
+                    const to = project([destination.lng, destination.lat]);
+                    if (!from || !to) return [];
+                    const midX = (from[0] + to[0]) / 2;
+                    const midY = (from[1] + to[1]) / 2 - 22;
+                    return <path key={`${place.id}-${target}`} className="world-spread-arrow" d={`M ${from[0]} ${from[1]} Q ${midX} ${midY} ${to[0]} ${to[1]}`} markerEnd="url(#outbreak-arrow)"><title>{place.name} to {destination.name}</title></path>;
+                  });
+                })}
+                {shape.map(({ name, d }) => {
               const place = byMapName.get(name);
               const value = place ? (game?.spread[place.id] ?? 0) : 0;
               return <path
@@ -102,7 +125,7 @@ export default function WorldGame() {
           {!game ? <div className="world-start">
             <span className="world-game-eyebrow">MISSION BRIEFING</span>
             <h2>Choose where it begins</h2>
-            <p>Reach every highlighted country and build at least 50% average spread before the world response reaches 100.</p>
+            <p>Win by reaching all 12 countries with an average spread of 50% before the world response reaches 100. You get two points each day, plus one per newly reached country.</p>
             <label>Starting country
               <select value={origin} onChange={(event) => { setOrigin(event.target.value); setSelected(event.target.value); }}>
                 {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
@@ -115,12 +138,13 @@ export default function WorldGame() {
               <div className="world-choice-list">
                 {decisions.map((decision) => {
                   const price = cost(game, decision.id);
+                  const effect = decision.id === "local" ? "+3 local spread per day" : decision.id === "routes" ? "+8% arrival chance; +1 response" : decision.id === "quiet" ? "−1 response per day" : "+2 points this day";
                   return <button key={decision.id} className="world-choice" aria-pressed={choice === decision.id} disabled={price > game.points} onClick={() => setChoice(decision.id)}>
-                    <span><strong>{decision.title}</strong><small>{decision.description}</small></span><b>{price ? `${price} pts` : "Free"}</b>
+                    <span><strong>{decision.title}</strong><small>{decision.description}</small><small className="world-choice-effect">{effect}</small></span><b>{price ? `${price} pts` : "Free"}</b>
                   </button>;
                 })}
               </div>
-              <button className="world-main-action" disabled={!able} onClick={next}>Advance to day {game.day + 1} →</button>
+              <button className="world-main-action" disabled={!able} onClick={next}>Confirm {decisions.find((move) => move.id === choice)?.title} · Advance day {game.day + 1} →</button>
             </> : <>
               <h2>{game.status === "won" ? "You reached the world" : "The outbreak was contained"}</h2>
               <p>{game.status === "won" ? "Your choices spread the fictional signal across all game countries." : "Try a different origin or invest your points earlier."}</p>

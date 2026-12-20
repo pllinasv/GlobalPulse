@@ -91,7 +91,7 @@ export function advance(game: Game, choice: Choice): Game {
   const average = total / places.length;
   const status = response >= 100 || day >= 45 ? "lost" : reached === places.length && average >= 50 ? "won" : "playing";
   const entries = [
-    `Day ${day} · ${choice === "save" ? "Points saved" : labels[choice] + " upgraded"}.`,
+    `Day ${day} · ${choice === "save" ? "Saved points" : labels[choice] + " upgraded"}; spent ${price} point${price === 1 ? "" : "s"}.`,
     ...[...arrivals].map((id) => `Day ${day} · The outbreak reached ${places.find((p) => p.id === id)!.name}.`),
     ...(status === "won" ? [`Day ${day} · Your signal reached the world. Simulation complete.`] : []),
     ...(status === "lost" ? [`Day ${day} · The world response contained the outbreak. Simulation complete.`] : []),
