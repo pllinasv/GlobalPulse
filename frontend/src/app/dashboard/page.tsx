@@ -27,8 +27,8 @@ function Chart({ rows }: { rows: Row[] }) {
     <section className="panel">
       <h2>Published notices by year</h2>
       <p>
-        <span style={{ color: "#7aefd2" }}>● WHO</span>　
-        <span style={{ color: "#ffbb79" }}>● CDC including travel</span>
+        <span style={{ color: "#52674f" }}>● WHO</span>　
+        <span style={{ color: "#a45b3c" }}>● CDC including travel</span>
       </p>
       <svg
         className="annual"
@@ -40,7 +40,7 @@ function Chart({ rows }: { rows: Row[] }) {
           <path
             key={n}
             d={"M20 " + (158 - n * 62.5) + "H580"}
-            stroke="#354d53"
+            stroke="#d9d2c4"
             strokeDasharray="3 5"
           />
         ))}
@@ -50,7 +50,7 @@ function Chart({ rows }: { rows: Row[] }) {
           </text>
         ))}
         {["who", "cdc"].map((source, j) => (
-          <g key={source} fill={j ? "#ffbb79" : "#7aefd2"}>
+          <g key={source} fill={j ? "#a45b3c" : "#52674f"}>
             {rows.map((r, i) =>
               r[source] === null ? null : (
                 <g key={i}>
@@ -62,7 +62,7 @@ function Chart({ rows }: { rows: Row[] }) {
                         x2={x(i)}
                         y1={y(Number(rows[i - 1][source]))}
                         y2={y(Number(r[source]))}
-                        stroke={j ? "#ffbb79" : "#7aefd2"}
+                        stroke={j ? "#a45b3c" : "#52674f"}
                         strokeWidth="2"
                       />
                     )}
