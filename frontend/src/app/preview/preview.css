@@ -87,6 +87,11 @@
   background: #52674f;
   box-shadow: inset 0 0 0 1px #52674f;
 }
+.nova .nova-modes button[aria-pressed="true"] {
+  background-color: #52674f;
+  border-color: #52674f;
+  color: #fffaf1;
+}
 .nova button:hover,
 .nova a:hover {
   color: #27352d;
