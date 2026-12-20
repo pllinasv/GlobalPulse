@@ -261,7 +261,7 @@ def update(target, fields):
     if not fields:
         raise HTTPException(400, "No changes supplied")
     if target["role"] == "admin" and (
-        fields.get("active") == False or fields.get("role") == "user"
+        fields.get("active") is False or fields.get("role") == "user"
     ):
         if database().users.count_documents({"active": True, "role": "admin"}) < 2:
             raise HTTPException(409, "Keep at least one active administrator")

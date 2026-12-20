@@ -108,7 +108,7 @@ def start(source, key):
             return previous
         busy = db.runs.find_one({"source": source, "finished": False})
         if busy:
-            return busy
+            raise TimeoutError("A run is already active")
         last = db.runs.find_one({"source": source}, sort=[("started", -1)])
         if last and (now() - last["started"]).total_seconds() < 30:
             raise TimeoutError("Wait 30 seconds between runs")
@@ -163,6 +163,8 @@ def verify(context):
 def message(row):
     return pb.Run(
         run_id=row["_id"],
+        started=row["started"].isoformat(),
+        ended=row["ended"].isoformat() if row.get("ended") else "",
         **{
             k: row[k]
             for k in ("source", "status", "stored", "fetched", "finished", "error")
@@ -191,6 +193,26 @@ class Ingestion(rpc.IngestionServicer):
         if not row:
             context.abort(grpc.StatusCode.NOT_FOUND, "Unknown run")
         return message(row)
+
+    def ListRuns(self, request, context):
+        verify(context)
+        if (
+            request.source not in INTERVALS
+            or not 1 <= request.limit <= 100
+            or not request.page
+        ):
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Invalid history filters")
+        store = database().runs
+        query = {"source": request.source}
+        entries = (
+            store.find(query)
+            .sort("started", -1)
+            .skip((request.page - 1) * request.limit)
+            .limit(request.limit)
+        )
+        return pb.History(
+            total=store.count_documents(query), items=[message(row) for row in entries]
+        )
 
     def WatchRun(self, request, context):
         last = None

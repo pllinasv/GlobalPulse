@@ -1,6 +1,7 @@
 """Bounded upstream fetches. Retries only apply to transient errors."""
 
 import time
+from threading import local
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -25,7 +26,7 @@ def read(request, timeout=15):
 
 
 # Each ETL thread retains only the original fields needed for inspection.
-from threading import local
+
 
 raw = local()
 

@@ -84,13 +84,18 @@ def _disasters() -> list[dict]:
             continue
         props = feature.get("properties") or {}
         coords = (feature.get("geometry") or {}).get("coordinates") or []
+        url = props.get("url")
+        if isinstance(url, dict):
+            url = url.get("report")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            url = "https://www.gdacs.org/"
         if len(coords) < 2 or not props.get("name"):
             continue
         result.append(
             {
                 "id": feature.get("id", props.get("eventid", props["name"])),
                 "title": props["name"],
-                "url": props.get("url", "https://www.gdacs.org/"),
+                "url": url,
                 "source": "GDACS",
                 "published": props.get("fromdate") or props.get("datetime"),
                 "country": props.get("country", ""),

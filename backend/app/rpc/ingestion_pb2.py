@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17\x61pp/rpc/ingestion.proto\x12\x18globalpulse.ingestion.v1\"3\n\x0cStartRequest\x12\x0e\n\x06source\x18\x01 \x01(\t\x12\x13\n\x0brequest_key\x18\x02 \x01(\t\"\x1c\n\nRunRequest\x12\x0e\n\x06run_id\x18\x01 \x01(\t\"w\n\x03Run\x12\x0e\n\x06run_id\x18\x01 \x01(\t\x12\x0e\n\x06source\x18\x02 \x01(\t\x12\x0e\n\x06status\x18\x03 \x01(\t\x12\x0f\n\x07\x66\x65tched\x18\x04 \x01(\x05\x12\x0e\n\x06stored\x18\x05 \x01(\x05\x12\r\n\x05\x65rror\x18\x06 \x01(\t\x12\x10\n\x08\x66inished\x18\x07 \x01(\x08\x32\x80\x02\n\tIngestion\x12Q\n\x08StartRun\x12&.globalpulse.ingestion.v1.StartRequest\x1a\x1d.globalpulse.ingestion.v1.Run\x12M\n\x06GetRun\x12$.globalpulse.ingestion.v1.RunRequest\x1a\x1d.globalpulse.ingestion.v1.Run\x12Q\n\x08WatchRun\x12$.globalpulse.ingestion.v1.RunRequest\x1a\x1d.globalpulse.ingestion.v1.Run0\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x17\x61pp/rpc/ingestion.proto\x12\x18globalpulse.ingestion.v1\"3\n\x0cStartRequest\x12\x0e\n\x06source\x18\x01 \x01(\t\x12\x13\n\x0brequest_key\x18\x02 \x01(\t\"\x1c\n\nRunRequest\x12\x0e\n\x06run_id\x18\x01 \x01(\t\"=\n\x0eHistoryRequest\x12\x0e\n\x06source\x18\x01 \x01(\t\x12\x0c\n\x04page\x18\x02 \x01(\r\x12\r\n\x05limit\x18\x03 \x01(\r\"F\n\x07History\x12\r\n\x05total\x18\x01 \x01(\r\x12,\n\x05items\x18\x02 \x03(\x0b\x32\x1d.globalpulse.ingestion.v1.Run\"\x97\x01\n\x03Run\x12\x0e\n\x06run_id\x18\x01 \x01(\t\x12\x0e\n\x06source\x18\x02 \x01(\t\x12\x0e\n\x06status\x18\x03 \x01(\t\x12\x0f\n\x07\x66\x65tched\x18\x04 \x01(\x05\x12\x0e\n\x06stored\x18\x05 \x01(\x05\x12\r\n\x05\x65rror\x18\x06 \x01(\t\x12\x10\n\x08\x66inished\x18\x07 \x01(\x08\x12\x0f\n\x07started\x18\x08 \x01(\t\x12\r\n\x05\x65nded\x18\t \x01(\t2\xd9\x02\n\tIngestion\x12Q\n\x08StartRun\x12&.globalpulse.ingestion.v1.StartRequest\x1a\x1d.globalpulse.ingestion.v1.Run\x12M\n\x06GetRun\x12$.globalpulse.ingestion.v1.RunRequest\x1a\x1d.globalpulse.ingestion.v1.Run\x12W\n\x08ListRuns\x12(.globalpulse.ingestion.v1.HistoryRequest\x1a!.globalpulse.ingestion.v1.History\x12Q\n\x08WatchRun\x12$.globalpulse.ingestion.v1.RunRequest\x1a\x1d.globalpulse.ingestion.v1.Run0\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,8 +35,12 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_STARTREQUEST']._serialized_end=104
   _globals['_RUNREQUEST']._serialized_start=106
   _globals['_RUNREQUEST']._serialized_end=134
-  _globals['_RUN']._serialized_start=136
-  _globals['_RUN']._serialized_end=255
-  _globals['_INGESTION']._serialized_start=258
-  _globals['_INGESTION']._serialized_end=514
+  _globals['_HISTORYREQUEST']._serialized_start=136
+  _globals['_HISTORYREQUEST']._serialized_end=197
+  _globals['_HISTORY']._serialized_start=199
+  _globals['_HISTORY']._serialized_end=269
+  _globals['_RUN']._serialized_start=272
+  _globals['_RUN']._serialized_end=423
+  _globals['_INGESTION']._serialized_start=426
+  _globals['_INGESTION']._serialized_end=771
 # @@protoc_insertion_point(module_scope)

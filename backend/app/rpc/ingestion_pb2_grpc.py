@@ -44,6 +44,11 @@ class IngestionStub:
                 request_serializer=app_dot_rpc_dot_ingestion__pb2.RunRequest.SerializeToString,
                 response_deserializer=app_dot_rpc_dot_ingestion__pb2.Run.FromString,
                 _registered_method=True)
+        self.ListRuns = channel.unary_unary(
+                '/globalpulse.ingestion.v1.Ingestion/ListRuns',
+                request_serializer=app_dot_rpc_dot_ingestion__pb2.HistoryRequest.SerializeToString,
+                response_deserializer=app_dot_rpc_dot_ingestion__pb2.History.FromString,
+                _registered_method=True)
         self.WatchRun = channel.unary_stream(
                 '/globalpulse.ingestion.v1.Ingestion/WatchRun',
                 request_serializer=app_dot_rpc_dot_ingestion__pb2.RunRequest.SerializeToString,
@@ -61,6 +66,12 @@ class IngestionServicer:
         raise NotImplementedError('Method not implemented!')
 
     def GetRun(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def ListRuns(self, request, context):
         """Missing associated documentation comment in .proto file."""
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -84,6 +95,11 @@ def add_IngestionServicer_to_server(servicer, server):
                     servicer.GetRun,
                     request_deserializer=app_dot_rpc_dot_ingestion__pb2.RunRequest.FromString,
                     response_serializer=app_dot_rpc_dot_ingestion__pb2.Run.SerializeToString,
+            ),
+            'ListRuns': grpc.unary_unary_rpc_method_handler(
+                    servicer.ListRuns,
+                    request_deserializer=app_dot_rpc_dot_ingestion__pb2.HistoryRequest.FromString,
+                    response_serializer=app_dot_rpc_dot_ingestion__pb2.History.SerializeToString,
             ),
             'WatchRun': grpc.unary_stream_rpc_method_handler(
                     servicer.WatchRun,
@@ -145,6 +161,33 @@ class Ingestion:
             '/globalpulse.ingestion.v1.Ingestion/GetRun',
             app_dot_rpc_dot_ingestion__pb2.RunRequest.SerializeToString,
             app_dot_rpc_dot_ingestion__pb2.Run.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ListRuns(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/globalpulse.ingestion.v1.Ingestion/ListRuns',
+            app_dot_rpc_dot_ingestion__pb2.HistoryRequest.SerializeToString,
+            app_dot_rpc_dot_ingestion__pb2.History.FromString,
             options,
             channel_credentials,
             insecure,

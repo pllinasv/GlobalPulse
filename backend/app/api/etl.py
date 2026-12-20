@@ -73,20 +73,14 @@ def latest(source: str):
 
 @router.get("/etl/{source}/history")
 def history(
-    source: str, page: int = Query(1, ge=1), limit: int = Query(20, ge=1, le=100)
+    source: str,
+    page: int = Query(1, ge=1, le=1000000),
+    limit: int = Query(20, ge=1, le=100),
 ):
     validate(source)
-    q = {"source": source}
-    store = database().runs
-    return {
-        "total": store.count_documents(q),
-        "items": list(
-            store.find(q, {"key": 0})
-            .sort("started", -1)
-            .skip((page - 1) * limit)
-            .limit(limit)
-        ),
-    }
+    return encode(
+        invoke("ListRuns", pb.HistoryRequest(source=source, page=page, limit=limit))
+    )
 
 
 @router.get("/runs/{run_id}/watch")
