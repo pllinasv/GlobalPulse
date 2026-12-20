@@ -1,0 +1,33 @@
+# GlobalPulse API
+
+OpenAPI schemas are served at `http://127.0.0.1:8000/docs` in the Compose setup. Paths below are relative to the API host. Protected requests use `Authorization: Bearer <access_token>`. Errors include a status, message and request identifier. The browser uses HTTP-only cookies.
+
+## Authentication and users
+
+Register with `POST /api/auth/register` and a JSON object containing name, email and a password of 10–128 characters. Login uses email and password at `POST /api/auth/login`. The response contains access and refresh tokens, expiry, role and user. Refresh rotates tokens. Logout revokes the refresh token. Both accept the refresh cookie or a JSON body containing refresh_token.
+
+`GET`, `PUT`, and `DELETE /api/users/{id}` are available to the account owner or an admin; deletion is soft. `GET /api/users?page=1&limit=20&role=user` and `PUT /api/users/{id}/role` are admin-only. The latter accepts `{"role":"admin"}` or `{"role":"user"}`. List responses have `items`, `total`, `page`, and `limit`.
+
+## Ingestion
+
+Admin sources are `countries`, `indicators`, `who`, `cdc`, `travel`, `news`, `disasters` and `earthquakes`. Send a unique Idempotency-Key header with `POST /api/etl/{source}/run`. A successful request returns 202 and a run ID. Reuse the key on retry. Read the latest run at `GET /api/etl/{source}/results`, the paginated history at `GET /api/etl/{source}/history` and individual runs at `GET /api/etl/runs/{id}`. See the [internal service guide](platform.md#internal-service) for streaming and error mapping.
+
+## Analytics
+
+All analytics read stored records and require login. `start=YYYY-MM-DD` and `end=YYYY-MM-DD` are optional on the five routes below; an inverted range returns 400. Each of these responses lists `incomplete_sources` so an absent source is visible.
+
+- `GET /api/analytics/summary` returns `total_records`, `by_source`, and `by_country`. Example: `{"total_records":5,"by_source":{"who":3,"gdacs":2},"by_country":{"Spain":4},"incomplete_sources":["world_bank","cdc","cdc_travel","gdelt","usgs"]}`. Counts are stored records, not disease cases.
+- `GET /api/analytics/countries/Spain` compares notice and hazard record counts and includes the latest stored World Bank life expectancy entry. This is geographic context, not a medical risk score.
+- `GET /api/analytics/timeline?start=2026-01-01&end=2026-12-31&page=1&limit=30` aligns daily counts across sources. It returns `items` with a date and per-source counts, plus `total`, `page`, and `limit`.
+- `GET /api/analytics/source-overlap` lists countries with notices from at least two publishers. A shared country alone does not confirm the same outbreak.
+- `GET /api/analytics/hazard-context?page=1&limit=20` pairs notices and hazard records for the same country within 30 days. Co-occurrence does not imply causation. It returns paginated `items` and `total`.
+
+These five routes retain the original source labels. World Bank observations use January 1 of the reference year for date filters. The dashboard also uses [country, region, source and trend views](platform.md) with ISO country codes.
+
+## Administration, health and quantum jobs
+
+Administrators can query normalized data at `GET /api/admin/records?source=who&page=1&limit=20`. Its source filter accepts world_bank, who, cdc, cdc_travel, gdelt, gdacs and usgs. Use the ingestion names for `GET /api/admin/raw/{source}`. Usage and latest runs are at `/api/admin/usage` and `/api/admin/sources`.
+
+`GET /health` and `GET /api/health` report database, ingestion and provider status. The authenticated reports and events routes include age_seconds per source.
+
+Administrators can submit `{"items":["ESP","FRA","DEU","ITA"],"start":2015,"end":2024}` to `POST /api/quantum/jobs` and poll `GET /api/quantum/jobs/{id}`. Inputs are country codes and years. Jobs use shared life expectancy observations. See the [evaluation](evaluation.md) for the objective and hardware controls.

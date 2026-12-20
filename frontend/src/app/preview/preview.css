@@ -1,9 +1,9 @@
 .nova {
-  --accent: #78cfff;
-  --line: #223047;
-  --muted: #9daec6;
-  background: #050914;
-  color: #f2f6ff;
+  --accent: #a45b3c;
+  --line: #d9d2c4;
+  --muted: #6d7469;
+  background: #f3f0e8;
+  color: #27352d;
   min-height: 100dvh;
   font:
     14px "DM Sans",
@@ -40,11 +40,11 @@
   padding: 0 3vw;
   justify-content: space-between;
   border-bottom: 1px solid var(--line);
-  background: #090f1d;
+  background: #e9e5db;
 }
 .nova-header strong {
   font:
-    750 22px Manrope,
+    700 22px "DM Sans",
     sans-serif;
   letter-spacing: -0.9px;
 }
@@ -53,14 +53,14 @@
   color: var(--accent);
 }
 .nova-header span {
-  color: #81e7c9;
+  color: #647b56;
   font-size: 13px;
   width: 153px;
   justify-content: flex-end;
 }
 .nova-header nav,
 .nova-modes {
-  background: #101929;
+  background: #e4e0d6;
   border: 1px solid var(--line);
   padding: 4px;
   border-radius: 14px;
@@ -83,13 +83,13 @@
 }
 .nova-header button[aria-pressed="true"],
 .nova-modes button[aria-pressed="true"] {
-  color: #ceebff;
-  background: #213957;
-  box-shadow: inset 0 0 0 1px #355478;
+  color: #fffaf1;
+  background: #52674f;
+  box-shadow: inset 0 0 0 1px #52674f;
 }
 .nova button:hover,
 .nova a:hover {
-  color: white;
+  color: #27352d;
 }
 .sky {
   position: relative;
@@ -103,25 +103,25 @@
 }
 .feed-head button {
   padding: 11px;
-  border: 1px solid #2b3a51;
-  background: #10192ae6;
-  color: #c5d5ef;
+  border: 1px solid #d5cdbf;
+  background: #f8f6f0ee;
+  color: #46594a;
   border-radius: 12px;
 }
 
 .feed-head button:hover {
-  background: #253958;
+  background: #dce4d5;
 }
 .feed {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #0b1221;
+  background: #faf8f2;
   border: 1px solid var(--line);
   border-radius: 22px;
   overflow: hidden;
   padding: 18px 22px 0;
-  box-shadow: 0 12px 35px #02071144;
+  box-shadow: 0 10px 28px #403b2b12;
 }
 .feed-head,
 .filterline {
@@ -129,7 +129,7 @@
 }
 .feed h2 {
   font:
-    700 21px Manrope,
+    700 21px "DM Sans",
     sans-serif;
   letter-spacing: -0.5px;
   margin: 0;
@@ -150,8 +150,8 @@
   border-color: currentColor;
 }
 .query {
-  border: 1px solid #293953;
-  background: #101b2c;
+  border: 1px solid #d5cdbf;
+  background: #fffdf8;
   padding: 0 13px;
   border-radius: 12px;
   color: var(--muted);
@@ -159,7 +159,7 @@
 .query input {
   padding: 12px 0;
   background: none;
-  color: white;
+  color: #27352d;
   border: 0;
   width: 100%;
   font-size: 13px;
@@ -169,7 +169,7 @@
   border-color: var(--accent);
 }
 .query input::placeholder {
-  color: #95a7c0;
+  color: #85877d;
 }
 .filterline {
   font-size: 13px;
@@ -178,7 +178,7 @@
 }
 .filterline label {
   position: relative;
-  color: #d4dfef;
+  color: #344438;
 }
 .filterline select {
   appearance: none;
@@ -200,7 +200,7 @@
 .stream {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #2b405b transparent;
+  scrollbar-color: #b7b7a8 transparent;
   flex: 1;
 }
 .stream article {
@@ -211,7 +211,7 @@
   display: block;
   width: 100%;
   text-align: left;
-  color: #b9c9e2;
+  color: #47574a;
 }
 .stream article button:disabled {
   cursor: default;
@@ -237,7 +237,7 @@
     sans-serif;
   letter-spacing: -0.2px;
   margin: 7px 0;
-  color: #f1f5ff;
+  color: #27352d;
 }
 .stream button:enabled:hover b {
   color: var(--accent);
@@ -254,7 +254,7 @@
   margin-top: 22px;
 }
 .nova .workspace {
-  background: #0b1425;
+  background: #faf8f2;
   border-color: var(--line);
   border-radius: 20px;
   overflow: hidden;
@@ -270,19 +270,19 @@
 }
 .nova .lab button:not([aria-pressed]):not(.primary),
 .nova .lab select {
-  background: #19283e;
-  border-color: #364964;
+  background: #fffdf8;
+  border-color: #d5cdbf;
   border-radius: 10px;
 }
 .nova .lab .primary {
   border-radius: 10px;
 }
 .nova .lab .island {
-  background: #103d4a;
-  filter: hue-rotate(20deg);
+  background: #e6e5d7;
+  filter: none;
 }
 .nova .lab .island canvas {
-  filter: hue-rotate(-20deg);
+  filter: none;
 }
 @media (max-width: 850px) {
   .nova-header {

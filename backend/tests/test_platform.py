@@ -220,3 +220,32 @@ class PlatformTests(unittest.TestCase):
                 for code, schema in operation["responses"].items():
                     if code in ("200", "201", "202"):
                         self.assertIn("example", next(iter(schema["content"].values())))
+
+    def test_cross_feed_context(self):
+        self.login()
+        for source, dates in {
+            "who": ["2025-03-01"],
+            "disasters": ["2025-03-31", "2025-04-01"],
+            "travel": ["2025-03-01"],
+        }.items():
+            self.store.snapshots.insert_one(
+                {
+                    "_id": source,
+                    "updated": db.now(),
+                    "rows": [{"country": "Spain", "published": d} for d in dates],
+                }
+            )
+
+        def fetch(route):
+            return self.api.get("/api/analytics/" + route).json()
+
+        self.assertEqual(fetch("summary")["total_records"], 4)
+        self.assertEqual(fetch("countries/spain")["event_count"], 2)
+        pairs = fetch("hazard-context")
+        self.assertEqual(pairs["total"], 2)
+        self.assertEqual(
+            {pair["hazard"]["published"] for pair in pairs["items"]}, {"2025-03-31"}
+        )
+        self.assertEqual(fetch("timeline?end=2025-03-01")["total"], 1)
+        self.assertEqual(fetch("source-overlap")["count"], 1)
+        self.assertEqual(self.api.get("/api/admin/records").status_code, 403)

@@ -14,6 +14,8 @@ type Props = {
   onCountrySelect: (country: string) => void;
 };
 
+const noEvents: EventLocation[] = [];
+
 const views: Record<string, { center: [number, number]; zoom: number }> = {
   "All regions": { center: [19, 13], zoom: 2 },
   Americas: { center: [8, -76], zoom: 3 },
@@ -31,6 +33,9 @@ export default function AtlasMap({ locations, eventLocations = [], onEventSelect
   const markersRef = useRef<L.LayerGroup | null>(null);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [tileError, setTileError] = useState(false);
+  const handlersRef = useRef({ onEventSelect, onCountrySelect });
+  handlersRef.current = { onEventSelect, onCountrySelect };
+  if (eventLocations.length === 0 && eventLocations !== noEvents) eventLocations = noEvents;
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -41,6 +46,7 @@ export default function AtlasMap({ locations, eventLocations = [], onEventSelect
       minZoom: 2,
       maxZoom: 12,
       worldCopyJump: false,
+      preferCanvas: true,
     });
     L.control.zoom({ position: "topright" }).addTo(map);
     const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -78,7 +84,7 @@ export default function AtlasMap({ locations, eventLocations = [], onEventSelect
         className: selected ? "atlas-point is-selected" : "atlas-point",
       });
       marker.bindTooltip(location.country, { direction: "top", offset: [0, -9], permanent: selected, className: "atlas-tooltip" });
-      marker.on("click", () => onCountrySelect(location.country));
+      marker.on("click", () => handlersRef.current.onCountrySelect(location.country));
       marker.addTo(markers);
     });
     eventLocations.forEach((event) => {
@@ -91,13 +97,21 @@ export default function AtlasMap({ locations, eventLocations = [], onEventSelect
         className: "atlas-event-point",
       });
       marker.bindTooltip(`${event.source}: ${event.title}`, { direction: "top", offset: [0, -8], className: "atlas-tooltip" });
-      marker.on("click", () => onEventSelect?.(event));
+      marker.on("click", () => handlersRef.current.onEventSelect?.(event));
       marker.addTo(markers);
     });
+  }, [locations, eventLocations, region, country]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
     const focused = locations.find((location) => location.country === country);
-    if (focused) map.flyTo([focused.lat, focused.lng], 4, { duration: .9 });
-    else map.flyTo(views[region].center, views[region].zoom, { duration: .9 });
-  }, [locations, eventLocations, onEventSelect, region, country, onCountrySelect]);
+    const center = focused ? ([focused.lat, focused.lng] as [number, number]) : views[region].center;
+    const zoom = focused ? 4 : views[region].zoom;
+    if (map.getZoom() === zoom && map.getCenter().distanceTo(center) < 1000) return;
+    map.stop();
+    map.setView(center, zoom, { animate: false });
+  }, [locations, region, country]);
 
   return (
     <div className={`atlas-map atlas-map--${theme}`}>

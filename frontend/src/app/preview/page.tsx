@@ -1,6 +1,5 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Globe2,
@@ -19,6 +18,7 @@ import CountryHistory from "./CountryHistory";
 import Scenario from "../simulations/Scenario";
 import type { Mode } from "../simulations/model";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { type Point, rankColor } from "./locations";
 const NetworkMap = dynamic(() => import("./Network"), {
   ssr: false,
@@ -62,23 +62,55 @@ type Events = {
   status: Record<string, string>;
 };
 const tabs = ["Outbreaks", "Life expectancy", "Events"];
-const colors = ["#ff9663", "#5ce8d1", "#f2ca59"];
+const colors = ["#a45b3c", "#607b55", "#b28b42"];
 function useFeed<T>(url: string, retry: number) {
   const [data, set] = useState<T>();
   const [error, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    const probe = new AbortController();
+    let finished = false;
+    const probeTimeout = window.setTimeout(() => probe.abort(), 6000);
+    fetch("/api/health", { signal: probe.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("API unavailable");
+      })
+      .catch(() => {
+        if (!finished && !controller.signal.aborted) {
+          fail(true);
+          controller.abort();
+        }
+      })
+      .finally(() => window.clearTimeout(probeTimeout));
+    const timeout = window.setTimeout(() => {
+      fail(true);
+      controller.abort();
+    }, 30000);
     fail(false);
     fetch(url, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw Error();
         return response.json();
       })
-      .then(set)
+      .then((payload) => {
+        set(payload);
+        fail(false);
+      })
       .catch(() => {
         if (!controller.signal.aborted) fail(true);
+      })
+      .finally(() => {
+        finished = true;
+        window.clearTimeout(timeout);
+        probe.abort();
       });
-    return () => controller.abort();
+    return () => {
+      finished = true;
+      window.clearTimeout(timeout);
+      window.clearTimeout(probeTimeout);
+      controller.abort();
+      probe.abort();
+    };
   }, [url, retry]);
   return { data, error };
 }
@@ -110,6 +142,7 @@ export default function Preview() {
   const health = useFeed<Reports>("/api/reports", retry);
   const events = useFeed<Events>("/api/events", retry);
   const [tab, setTab] = useState(0);
+  const [outbreakYear, setOutbreakYear] = useState("");
   const [query, search] = useState("");
   const [region, filter] = useState("");
   const [focus, select] = useState<Point | null>(null);
@@ -139,6 +172,17 @@ export default function Preview() {
       };
     });
   }, [tab, health.data, events.data]);
+  const outbreakYears = useMemo(() =>
+    Array.from(new Set((health.data?.reports ?? [])
+      .map((report) => toDate(report.published).getUTCFullYear())
+      .filter(Number.isFinite)))
+      .sort((a, b) => b - a),
+  [health.data]);
+  const timelineRecords = useMemo(() =>
+    tab === 0 && outbreakYear
+      ? records.filter((record) => toDate(record.published).getUTCFullYear() === Number(outbreakYear))
+      : records,
+  [records, tab, outbreakYear]);
   const [drawer, open] = useState(false);
   const [expanded, expand] = useState(false);
   const [playing, play] = useState(false);
@@ -168,12 +212,12 @@ export default function Preview() {
     () =>
       Array.from(
         new Set(
-          records
+          timelineRecords
             .map((r) => toDate(r.published).getTime())
             .filter(Number.isFinite),
         ),
       ).sort((a, b) => a - b),
-    [records],
+    [timelineRecords],
   );
   const last = Math.max(0, dates.length - 1);
   const index = Math.min(step ?? last, last);
@@ -188,7 +232,7 @@ export default function Preview() {
   }, [index, last, playing]);
   const matches = useMemo(
     () =>
-      records.filter(
+      timelineRecords.filter(
         (r) =>
           (index === last || toDate(r.published).getTime() <= dates[index]) &&
           (!region || r.region === region) &&
@@ -197,7 +241,7 @@ export default function Preview() {
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
       ),
-    [records, query, region, index, last, dates],
+    [timelineRecords, query, region, index, last, dates],
   );
   const points = useMemo(
     () =>
@@ -228,27 +272,34 @@ export default function Preview() {
             v === "unavailable" &&
             (tab === 1 ? k === "indicator_status" : k !== "indicator_status"),
         );
-  const grouped = new Map<string, number>();
-  for (const item of matches) {
-    const name = item.country;
-    grouped.set(name, (grouped.get(name) || 0) + 1);
-  }
-  const ranked = Array.from(grouped).sort((a, b) => b[1] - a[1]);
+  const ranked = useMemo(() => {
+    const grouped = new Map<string, number>();
+    for (const item of matches) grouped.set(item.country, (grouped.get(item.country) || 0) + 1);
+    return Array.from(grouped).sort((a, b) => b[1] - a[1]);
+  }, [matches]);
+  const ranks = useMemo(() => ranked.map(([name]) => name), [ranked]);
   const top = ranked.slice(0, 6);
   const sources = Array.from(new Set(matches.map((m) => m.source)));
-  function choose(p: Point | null) {
+  const choose = useCallback((p: Point | null) => {
     select(p);
     open(!!p);
     play(false);
-  }
+  }, []);
   function reset(t: number) {
     play(false);
     seek(null);
     open(false);
     select(null);
     filter("");
+    setOutbreakYear("");
     search("");
     setTab(t);
+  }
+  function changeOutbreakYear(year: string) {
+    setOutbreakYear(year);
+    seek(null);
+    play(false);
+    select(null);
   }
   return (
     <main className="nova">
@@ -271,9 +322,7 @@ export default function Preview() {
               {i ? "Simulations" : "Explorer"}
             </button>
           ))}
-          <Link className="portal-link" href="/dashboard">
-            Dashboard
-          </Link>
+          <Link href="/dashboard">Dashboard</Link>
         </nav>
         <span>
           <Radio size={16} />
@@ -287,6 +336,7 @@ export default function Preview() {
                 : unavailable
                   ? "Partial data"
                   : "Connected"}
+          {feed.error && !lab && <button className="status-retry" onClick={() => refresh((n) => n + 1)}>Retry</button>}
         </span>
       </header>
       {lab ? (
@@ -312,10 +362,22 @@ export default function Preview() {
               tab={tab}
               items={matches}
               points={points}
-              ranks={ranked.map(([name]) => name)}
+              ranks={ranks}
               choose={choose}
             />
+            {feed.error && !feed.data && <div className="source-error" role="alert">
+              <strong>Couldn’t load source reports</strong>
+              <p>Check that the data service is running, then try again.</p>
+              <button onClick={() => refresh((n) => n + 1)}>Retry connection</button>
+            </div>}
             <div className="layers">
+              {tab === 0 && <label className="year-filter">
+                <span>Year</span>
+                <select aria-label="Outbreak notice year" value={outbreakYear} onChange={(e) => changeOutbreakYear(e.target.value)}>
+                  <option value="">All years</option>
+                  {outbreakYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                </select>
+              </label>}
               {tabs.map((name, i) => (
                 <button
                   key={i}
@@ -457,9 +519,9 @@ export default function Preview() {
                 <ChevronRight />
               </button>
             </div>
-            {(query || region) && (
+            {(query || region || outbreakYear) && (
               <button className="clear-map" onClick={() => reset(tab)}>
-                {query || region}
+                {query || region || outbreakYear}
                 <X size={14} />
               </button>
             )}
@@ -539,6 +601,13 @@ export default function Preview() {
                   )}
                 </div>
                 <div className="filterline">
+                  {tab === 0 && <label className="year-filter">
+                    <span>Year</span>
+                    <select aria-label="Feed outbreak notice year" value={outbreakYear} onChange={(e) => changeOutbreakYear(e.target.value)}>
+                      <option value="">All years</option>
+                      {outbreakYears.map((year) => <option key={year} value={year}>{year}</option>)}
+                    </select>
+                  </label>}
                   {focus ? (
                     <button onClick={() => select(null)}>
                       {focus.country}
@@ -570,10 +639,10 @@ export default function Preview() {
                 {unavailable && <small>Some sources are unavailable.</small>}
                 <div
                   className="stream"
-                  key={tab + query + region + focus?.country}
+                  key={tab + query + region + outbreakYear + focus?.country}
                 >
                   {feed.error ? (
-                    <p>Couldn’t refresh data. Try again.</p>
+                    <p>Data service unavailable. Check that the backend is running, then retry.</p>
                   ) : !feed.data ? (
                     <p>Loading sources…</p>
                   ) : !list.length ? (

@@ -41,6 +41,8 @@ backend/              FastAPI application
 
 ## Run from a clean checkout
 
+If upgrading from YugabyteDB, read the [storage transition notes](PROJECT_STATUS.md) first. Existing data is not automatically migrated.
+
 Install Docker with Compose v2.20.2 or newer and OpenSSL. Run from the repository root in a POSIX shell.
 
 ```sh

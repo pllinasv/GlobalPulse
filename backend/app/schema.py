@@ -31,6 +31,31 @@ requests = {
     "submit": {"items": ["ESP", "USA", "IND", "BRA"], "start": 2018, "end": 2024},
 }
 examples = {
+    "get_run": finished,
+    "records": {
+        "items": [{"source": "who", "country": "Spain"}],
+        "total": 1,
+        "page": 1,
+        "limit": 20,
+    },
+    "source_health": {"sources": {"who": finished}},
+    "record_summary": {
+        "total_records": 2,
+        "by_source": {"who": 2},
+        "by_country": {"Spain": 2},
+    },
+    "country_context": {
+        "country": "Spain",
+        "notice_count": 2,
+        "event_count": 1,
+        "life_expectancy": None,
+    },
+    "source_overlap": {
+        "items": [{"country": "Spain", "sources": ["cdc_travel", "who"]}],
+        "count": 1,
+    },
+    "timeline": {"items": [{"date": "2025-03-01", "counts": {"who": 1}}], "total": 1},
+    "hazard_context": {"items": [], "total": 0, "page": 1, "limit": 20},
     "health_check": {
         "status": "ok",
         "database": "live",
@@ -126,7 +151,11 @@ def schema(app):
             name = op["operationId"].split("_api_")[0]
             for p in op.get("parameters", []):
                 if p["name"] in params:
-                    p["example"] = params[p["name"]]
+                    p["example"] = (
+                        "Spain"
+                        if name == "country_context" and p["name"] == "country"
+                        else params[p["name"]]
+                    )
             if name in requests:
                 op["requestBody"]["content"]["application/json"]["example"] = requests[
                     name

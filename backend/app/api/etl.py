@@ -83,6 +83,12 @@ def history(
     )
 
 
+@router.get("/etl/runs/{run_id}")
+def get_run(run_id: str):
+    """Read the stored progress for one ingestion run."""
+    return encode(invoke("GetRun", pb.RunRequest(run_id=run_id)))
+
+
 @router.get("/runs/{run_id}/watch")
 def watch(run_id: str):
     request = pb.RunRequest(run_id=run_id)
