@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import CountryHistory from "./CountryHistory";
 import Scenario from "../simulations/Scenario";
+import WorldGame from "../simulations/WorldGame";
 import type { Mode } from "../simulations/model";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -349,11 +350,11 @@ export default function Preview() {
                 onClick={() => setMode(i ? "wildfire" : "outbreak")}
               >
                 <Icon size={16} />
-                {i ? "Forest fire" : "Outbreak"}
+                {i ? "Forest fire" : "World outbreak"}
               </button>
             ))}
           </div>
-          <Scenario key={mode} mode={mode} />
+          {mode === "outbreak" ? <WorldGame /> : <Scenario key={mode} mode={mode} />}
         </div>
       ) : (
         <div className="explore">

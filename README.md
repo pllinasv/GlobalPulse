@@ -5,7 +5,7 @@ GlobalPulse is a global health monitoring and outbreak simulation app. It brings
 The app includes a live map and a separate simulation workspace.
 
 1. **Global health map** — browse recent health and humanitarian reports by country or region, with filters, source links, and publication dates.
-2. **Outbreak and forest fire simulators** — a retro-inspired 2D game where users run fictional scenarios, advance a timeline, and explore how model inputs and response measures can affect simulated outcomes. A stylized map can show the simulation spreading over time, with a side panel for scenario settings and indicators.
+2. **World outbreak game and forest fire simulator** — a turn-based fictional world game where each daily choice changes spread and the world response, plus a separate island fire model for exploring environmental settings.
 
 The simulator is for education and exploration. Its outputs are hypothetical, depend on simplified assumptions, and are not forecasts or medical advice.
 
@@ -70,11 +70,14 @@ Use Node 22.18+ and pnpm 10.28.2 for local frontend tests. The backend tests use
 
 ## Simulations
 
-Open **Simulations** from the map or visit `/simulations`. Both models use a fictional island, independent of the live feeds. Run, pause, step, reset or scrub the timeline. Editing a setting starts a new run. Save up to four snapshots per model in the current browser and origin. Load a snapshot to restore its settings and timeline position. Compare snapshots at the same turn for a fair comparison.
+Open **Simulations** from the map or visit `/simulations`. The world outbreak game is independent of the live feeds. Choose one of twelve countries as the origin. Each day, spend fictional evolution points on local growth, network reach, or a slower world response, or save the points. Advancing a day updates the map, awards points and records new countries reached. The run ends when every game country has been reached with at least 50% average spread, the world response reaches 100, or 45 days pass. The route network and percentages are invented game rules, not a population or disease model.
+
+Each country's spread level increases by 4, plus 3 per local-reach upgrade, a small level bonus and a fixed pseudo-random variation. Linked countries become active after the source reaches level 30; the activation chance rises with travel-network upgrades and falls as the fictional response grows. Each day awards two points plus one for each newly reached country. Response grows with total spread, new arrivals and travel upgrades, and falls with low-profile upgrades. The exact rules are in `frontend/src/app/simulations/world-game.ts`; a fixed draw makes the same choices reproducible. Country links are a hand-built game network, not actual travel or transmission data.
+
+The forest fire simulator still uses a fictional island. Run, pause, step, reset or scrub its timeline. Editing a setting starts a new run. Save up to four snapshots in the current browser and origin. Load a snapshot to restore its settings and timeline position.
 
 Five cells start active. Each turn, an active cell has one chance to affect each untouched neighboring land cell, including diagonals. Updates take effect on the next turn. Fixed pseudo-random draws make runs repeatable. Water blocks spread. A run ends when no active cells remain or after 60 turns.
 
-- **Outbreak** uses one person per cell and one day per turn. The per-neighbor chance is 0.23 × transmission × (1 − contact reduction), with percentages expressed as fractions. Recovered cells stay immune.
 - **Forest fire** uses one hour per turn. A cell burns for three hours. The baseline chance is 0.32 × dryness × (1 − suppression). Eastward wind favors eastward spread and reduces westward spread. The slope control increases the effect of elevation differences on spread.
 
 These are uncalibrated educational rules. They cannot forecast real outbreaks or fires. Run the model tests from `frontend` with `node --test tests/simulation.test.mjs` on Node 22.18+ with native TypeScript support.

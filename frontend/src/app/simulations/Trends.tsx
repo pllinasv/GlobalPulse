@@ -39,7 +39,7 @@ export default function Trends({
   return (
     <section className="trend" aria-label="Scenario comparison">
       <div className="trend-head">
-        <h3>{metric}</h3>
+        <div><h3>{metric}</h3><span className="trend-subtitle">{unit} by {total ? "cumulative impact" : fire ? "active burning cells" : "active infections"}</span></div>
         <div>
           {["Active", "Cumulative"].map((name, i) => (
             <button
@@ -54,7 +54,7 @@ export default function Trends({
       </div>
       <div className="trend-body">
         <div className="trend-scale">
-          {[ceiling, ceiling / 2, 0].map((n) => (
+          {[ceiling, Math.round(ceiling * .75), Math.round(ceiling * .5), Math.round(ceiling * .25), 0].map((n) => (
             <span key={n}>{n}</span>
           ))}
         </div>
@@ -95,7 +95,7 @@ export default function Trends({
                 fill="none"
                 stroke={colors[i]}
                 strokeWidth={i === 0 ? 3 : 2}
-                strokeDasharray={i ? i * 3 + 3 + " 4" : undefined}
+                strokeDasharray={i ? "5 3" : undefined}
                 points={frames.map((f, t) => x(t) + "," + y(f)).join(" ")}
               />
             ))}
@@ -136,17 +136,12 @@ export default function Trends({
         </strong>
         {series.map(({ label, frames }, i) => (
           <span key={label}>
-            <i style={{ background: colors[i] }} />
+            <i style={{ background: colors[i], opacity: i ? .72 : 1 }} />
             {label} <b>{frames[turn] ? value(frames[turn]) : "—"}</b>
           </span>
         ))}
       </div>
-      {series.length > 1 && (
-        <p>
-          Each line ends at its snapshot. A dash means that run has no value at
-          the selected time.
-        </p>
-      )}
+      {series.length > 1 && <p>Solid line: selected run. Dashed lines: saved or default runs. “—” means that run had already ended before this time.</p>}
     </section>
   );
 }
