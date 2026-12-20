@@ -5,17 +5,19 @@ description = "FastAPI backend for GlobalPulse"
 requires-python = ">=3.10"
 dependencies = [
     "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.115,<1.0",
     "grpcio>=1.86.1",
-    "grpcio-tools>=1.86.1",
-    "psycopg[binary]>=3.3.10",
+    "protobuf>=7.37.1",
     "pyjwt>=2.15.1",
-    "qiskit>=2,<3",
-    "qiskit-ibm-runtime>=0.50,<1",
-    "scipy>=1.15.3",
-    "sqlalchemy>=2.0.59",
+    "pymongo>=4.10,<5",
     "uvicorn[standard]>=0.30,<1.0",
 ]
 
 [dependency-groups]
-dev = []
+dev = [
+    "grpcio-tools>=1.86.1",
+    "httpx>=0.29.0",
+    "mongomock>=4.3.0",
+    "ruff>=0.17.8",
+]

@@ -1,180 +1,342 @@
 "use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import "./dashboard.css";
+import { ArrowLeft, LogOut, RefreshCw } from "lucide-react";
+import { api, useAccount, type Person } from "../Session";
+import Admin from "./Admin";
 
-type Tokens = { access_token: string; refresh_token: string; role: string };
-type Summary = { total_records: number; by_source: Record<string, number>; by_country: Record<string, number>; incomplete_sources: string[] };
-type Day = { date: string; counts: Record<string, number> };
-type Timeline = { items: Day[]; total: number };
-type Account = { id: number; username: string; role: string };
-const sources = ["world_bank", "who", "cdc", "cdc_travel", "gdelt", "gdacs", "usgs"];
-const colors = ["#a45b3c", "#58734b", "#b18b36", "#53717b", "#7d6a86", "#986f58", "#71816c"];
+import {
+  useData,
+  Table,
+  Pager,
+  type Row,
+  type Page,
+  type Health,
+} from "./shared";
+function Chart({ rows }: { rows: Row[] }) {
+  const max = Math.max(
+    1,
+    ...rows.flatMap((r) => [Number(r.cdc), Number(r.who)]),
+  );
+  const first = Number(rows[0].year);
+  const span = Number(rows[rows.length - 1].year) - first;
+  const x = (i: number) =>
+    span ? 36 + (528 * (Number(rows[i].year) - first)) / span : 300;
+  const y = (n: number) => 158 - (n / max) * 125;
+  return (
+    <section className="panel">
+      <h2>Published notices by year</h2>
+      <p>
+        <span style={{ color: "#7aefd2" }}>● WHO</span>　
+        <span style={{ color: "#ffbb79" }}>● CDC including travel</span>
+      </p>
+      <svg
+        className="annual"
+        viewBox="0 0 600 196"
+        role="img"
+        aria-label="Annual WHO and CDC publication counts"
+      >
+        {[0, 1, 2].map((n) => (
+          <path
+            key={n}
+            d={"M20 " + (158 - n * 62.5) + "H580"}
+            stroke="#354d53"
+            strokeDasharray="3 5"
+          />
+        ))}
+        {rows.map((r, i) => (
+          <text key={i} x={x(i)} y="186">
+            {r.year}
+          </text>
+        ))}
+        {["who", "cdc"].map((source, j) => (
+          <g key={source} fill={j ? "#ffbb79" : "#7aefd2"}>
+            {rows.map((r, i) =>
+              r[source] === null ? null : (
+                <g key={i}>
+                  {i > 0 &&
+                    rows[i - 1][source] !== null &&
+                    Number(r.year) === Number(rows[i - 1].year) + 1 && (
+                      <line
+                        x1={x(i - 1)}
+                        x2={x(i)}
+                        y1={y(Number(rows[i - 1][source]))}
+                        y2={y(Number(r[source]))}
+                        stroke={j ? "#ffbb79" : "#7aefd2"}
+                        strokeWidth="2"
+                      />
+                    )}
+                  <circle cx={x(i)} cy={y(Number(r[source]))} r="4" />
+                  <text x={x(i)} y={y(Number(r[source])) + (j ? 16 : -16)}>
+                    {r[source]}
+                  </text>
+                </g>
+              ),
+            )}
+          </g>
+        ))}
+      </svg>
+      <p>
+        Counts cover the latest provider feeds. Gaps indicate missing years. A
+        publication may cover several countries.
+      </p>
+      <details>
+        <summary>Annual values</summary>
+        <Table rows={rows} />
+      </details>
+    </section>
+  );
+}
+
+function Analytics({ version }: { version: number }) {
+  const [country, select] = useState("");
+  const [start, from] = useState(""),
+    [end, to] = useState("");
+  const [metric, choose] = useState("country-profile");
+  const [page, go] = useState(1);
+  const query =
+    "?" +
+    new URLSearchParams({
+      ...(country && { country }),
+      ...(start && { start }),
+      ...(end && { end }),
+    });
+  const countries = useData<{ countries: { code: string; name: string }[] }>(
+    "reports",
+    version,
+  );
+  const summary = useData<Record<string, number>>(
+    "analytics/global-summary" + query,
+    version,
+  );
+  const table = useData<Page>(
+    "analytics/" + metric + query + "&page=" + page + "&limit=10",
+    version,
+  );
+  const trend = useData<Page>(
+    "analytics/trends" + query + "&limit=100",
+    version,
+  );
+  const mine = useData<Page>("analytics/my-usage", version);
+  return (
+    <>
+      <div className="bar">
+        <label>
+          Country
+          <select
+            value={country}
+            onChange={(e) => {
+              select(e.target.value);
+              go(1);
+            }}
+          >
+            <option value="">All countries</option>
+            {countries.data?.countries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          From
+          <input
+            type="date"
+            value={start}
+            onChange={(e) => {
+              from(e.target.value);
+              go(1);
+            }}
+          />
+        </label>
+        <label>
+          Through
+          <input
+            type="date"
+            value={end}
+            onChange={(e) => {
+              to(e.target.value);
+              go(1);
+            }}
+          />
+        </label>
+      </div>
+      {(table.error || trend.error || summary.error) && (
+        <p role="alert">{table.error || trend.error || summary.error}</p>
+      )}
+      {!!trend.data?.incomplete.length && (
+        <p role="status">
+          Incomplete sources · {trend.data.incomplete.join(", ")}
+        </p>
+      )}
+      <div className="totals">
+        {[
+          ["notices", "Notices"],
+          ["locations", "Countries with notices"],
+          ["indicator_countries", "Countries with estimates"],
+        ].map(([key, title]) => (
+          <div key={key}>
+            {title}
+            <strong>{summary.data?.[key] ?? "—"}</strong>
+          </div>
+        ))}
+      </div>
+      {trend.data?.items.length ? (
+        <Chart rows={trend.data.items} />
+      ) : (
+        <p>No dated notices in this selection.</p>
+      )}
+      <section className="panel">
+        <select
+          aria-label="Report"
+          value={metric}
+          onChange={(e) => {
+            choose(e.target.value);
+            go(1);
+          }}
+        >
+          <option value="country-profile">Country profiles</option>
+          <option value="regional-comparison">Regional comparison</option>
+          <option value="source-comparison">WHO and CDC overlap</option>
+        </select>
+        <Table rows={table.data?.items ?? []} />
+        <Pager page={page} total={table.data?.total ?? 0} go={go} />
+      </section>
+      <details className="panel">
+        <summary>My API usage · past 30 days</summary>
+        <Table rows={mine.data?.items ?? []} />
+      </details>
+    </>
+  );
+}
+function Profile() {
+  const user = useAccount();
+  const [error, warn] = useState("");
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    try {
+      await api<Person>("users/" + user.id, "PUT", {
+        name: f.get("name"),
+        email: f.get("email"),
+        ...(f.get("password") ? { password: f.get("password") } : {}),
+      });
+      location.reload();
+    } catch (e) {
+      warn((e as Error).message);
+    }
+  }
+  return (
+    <form className="panel" onSubmit={submit}>
+      <h2>My profile · {user.role}</h2>
+      <label>
+        Name
+        <input name="name" defaultValue={user.name} required />
+      </label>
+      <label>
+        Email
+        <input type="email" name="email" defaultValue={user.email} required />
+      </label>
+      <label>
+        New password (optional)
+        <input name="password" type="password" minLength={10} />
+      </label>
+      <div className="bar">
+        <button className="action">Save profile</button>
+        <button
+          type="button"
+          onClick={async () => {
+            if (confirm("Deactivate your account?"))
+              try {
+                await api("users/" + user.id, "DELETE");
+                location.reload();
+              } catch (e) {
+                warn((e as Error).message);
+              }
+          }}
+        >
+          Deactivate account
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
 
 export default function Dashboard() {
-  const [tokens, setTokens] = useState<Tokens | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [message, setMessage] = useState("");
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [timeline, setTimeline] = useState<Timeline | null>(null);
-  const [users, setUsers] = useState<Account[]>([]);
-  const [usage, setUsage] = useState<{ by_endpoint: { path: string; requests: number; errors: number }[] } | null>(null);
-  const [raw, setRaw] = useState<{ source: string; country?: string; payload: { title?: string } }[]>([]);
-  const [sourceHealth, setSourceHealth] = useState<Record<string, { status: string; ended_at?: string } | null>>({});
-  const [runHistory, setRunHistory] = useState<{ id: string; status: string; fetched: number; stored: number }[]>([]);
-  const [runs, setRuns] = useState<Record<string, string>>({});
-  const [runStatus, setRunStatus] = useState("");
-  const [source, setSource] = useState("who");
-  const [quantumItems, setQuantumItems] = useState("");
-  const [periodStart, setPeriodStart] = useState("2026-01-01");
-  const [periodEnd, setPeriodEnd] = useState("2026-12-31");
-  const [quantumJob, setQuantumJob] = useState("");
-  const [quantumResult, setQuantumResult] = useState<{ status: string; result?: { approximation_ratio: number; where: string; cut_value: number; exact_optimum: number } } | null>(null);
-  useEffect(() => {
-    const saved = sessionStorage.getItem("globalpulse-session");
-    if (saved) setTokens(JSON.parse(saved));
-  }, []);
-  const request = useCallback(async (path: string, method = "GET", body?: object) => {
-    const response = await fetch(`/api${path}`, {
-      method,
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokens?.access_token ?? ""}` },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error?.message ?? `Request failed (${response.status})`);
-    }
-    return response.status === 204 ? null : response.json();
-  }, [tokens]);
-  useEffect(() => {
-    if (!tokens) return;
-    Promise.all([request("/analytics/summary"), request("/analytics/timeline?limit=100")])
-      .then(([a, b]) => { setSummary(a); setTimeline(b); })
-      .catch((error) => setMessage(error.message));
-    if (tokens.role === "admin") {
-      request("/users").then((result) => setUsers(result.items)).catch((error) => setMessage(error.message));
-      request("/admin/usage").then(setUsage).catch((error) => setMessage(error.message));
-      request("/admin/records?limit=10").then((result) => setRaw(result.items)).catch((error) => setMessage(error.message));
-      request("/admin/sources").then((result) => setSourceHealth(result.sources)).catch((error) => setMessage(error.message));
-    }
-  }, [tokens, request]);
-  useEffect(() => {
-    if (tokens?.role !== "admin") return;
-    request(`/etl/${source}/history?limit=5`).then((result) => setRunHistory(result.items)).catch((error) => setMessage(error.message));
-  }, [tokens, source, request]);
-  useEffect(() => {
-    const runId = runs[source];
-    if (!runId) return;
-    const timer = window.setInterval(() => request(`/etl/runs/${runId}`).then((run) => {
-      setRunStatus(`${run.status}: ${run.fetched} fetched, ${run.stored} stored`);
-      if (run.status === "done" || run.status === "failed") {
-        window.clearInterval(timer);
-        request(`/etl/${source}/history?limit=5`).then((result) => setRunHistory(result.items)).catch(() => undefined);
-        request("/admin/sources").then((result) => setSourceHealth(result.sources)).catch(() => undefined);
-      }
-    }).catch((error) => { setMessage(error.message); window.clearInterval(timer); }), 1500);
-    return () => window.clearInterval(timer);
-  }, [runs, source, request]);
-  useEffect(() => {
-    if (!quantumJob) return;
-    const timer = window.setInterval(() => request(`/quantum/jobs/${quantumJob}`).then((job) => {
-      setQuantumResult(job);
-      if (job.status === "done" || job.status === "failed") window.clearInterval(timer);
-    }).catch((error) => { setMessage(error.message); window.clearInterval(timer); }), 2000);
-    return () => window.clearInterval(timer);
-  }, [quantumJob, request]);
-  async function authenticate(action: "login" | "register") {
-    setMessage("");
-    try {
-      const response = await fetch(`/api/auth/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message ?? "Authentication failed");
-      if (action === "register") return setMessage("Account created. Sign in to view your dashboard.");
-      sessionStorage.setItem("globalpulse-session", JSON.stringify(data));
-      setTokens(data);
-      setPassword("");
-    } catch (error) { setMessage((error as Error).message); }
-  }
-  async function signOut() {
-    if (tokens) await request("/auth/logout", "POST", { refresh_token: tokens.refresh_token }).catch(() => undefined);
-    sessionStorage.removeItem("globalpulse-session");
-    setTokens(null);
-    setSummary(null);
-    setTimeline(null);
-  }
-  async function runSource() {
-    try {
-      const result = await request(`/etl/${source}/run`, "POST");
-      setRuns((current) => ({ ...current, [source]: result.run_id }));
-      setRunStatus("queued");
-      setMessage(`Started ${source} ingestion: ${result.run_id}`);
-    } catch (error) { setMessage((error as Error).message); }
-  }
-  async function reloadUsers() {
-    const result = await request("/users");
-    setUsers(result.items);
-  }
-  async function createUser() {
-    try {
-      const response = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message ?? "Could not create user");
-      setUsername(""); setPassword("");
-      await reloadUsers();
-    } catch (error) { setMessage((error as Error).message); }
-  }
-  async function changeUserRole(user: Account, role: string) {
-    try { await request(`/users/${user.id}/role`, "PUT", { role }); await reloadUsers(); }
-    catch (error) { setMessage((error as Error).message); }
-  }
-  async function deleteUser(user: Account) {
-    try { await request(`/users/${user.id}`, "DELETE"); await reloadUsers(); }
-    catch (error) { setMessage((error as Error).message); }
-  }
-  async function submitQuantum() {
-    try {
-      const result = await request("/quantum/jobs", "POST", { items: quantumItems.split(",").map((item) => item.trim()).filter(Boolean), start: periodStart, end: periodEnd });
-      setQuantumJob(result.job_id);
-      setQuantumResult({ status: "queued" });
-    } catch (error) { setMessage((error as Error).message); }
-  }
-  const chart = useMemo(() => {
-    const days = timeline?.items ?? [];
-    const maximum = Math.max(1, ...days.flatMap((day) => sources.map((item) => day.counts[item] ?? 0)));
-    return sources.map((item, index) => ({ source: item, color: colors[index], points: days.map((day, i) => `${days.length === 1 ? 400 : i * 780 / (days.length - 1)},${190 - (day.counts[item] ?? 0) * 170 / maximum}`).join(" ") }));
-  }, [timeline]);
-  return <main className="dashboard">
-    <header><Link href="/">GlobalPulse</Link><span>Analytics dashboard</span>{tokens && <button onClick={signOut}>Sign out</button>}</header>
-    {!tokens ? <section className="auth-card"><h1>Sign in</h1><p>Explore stored source reports and analytics.</p>
-      <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" /></label>
-      <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label>
-      <div><button onClick={() => authenticate("login")}>Sign in</button><button onClick={() => authenticate("register")}>Create account</button></div>
-    </section> : <div className="dashboard-grid">
-      <section><h1>Stored source data</h1><p>{summary?.total_records ?? "—"} records across {Object.keys(summary?.by_source ?? {}).length} sources</p>
-        {summary?.incomplete_sources.length ? <small>Sources without stored data: {summary.incomplete_sources.join(", ")}</small> : null}
-        <div className="source-cards">{sources.map((item) => <div key={item}><strong>{summary?.by_source[item] ?? 0}</strong><span>{item.replaceAll("_", " ")}</span></div>)}</div>
-      </section>
-      <section><h2>Records by publication date</h2><p>Overlay of stored records by source. Counts are reports, not verified disease cases.</p>
-        <svg viewBox="0 0 800 210" role="img" aria-label="Daily stored record counts by source"><path d="M0 190H800" stroke="#b7b7a8" />{chart.map((line) => <polyline key={line.source} points={line.points} fill="none" stroke={line.color} strokeWidth="2.5" />)}</svg>
-        <div className="chart-key">{chart.map((line) => <span key={line.source}><i style={{ background: line.color }} />{line.source.replaceAll("_", " ")}</span>)}</div>
-      </section>
-      <section><h2>Top reported countries</h2><ul>{Object.entries(summary?.by_country ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => <li key={name}>{name}<strong>{count}</strong></li>)}</ul></section>
-      {tokens.role === "admin" && <section><h2>Administration</h2><p>Trigger ingestion and review registered users.</p>
-        <div className="admin-actions"><select aria-label="Ingestion source" value={source} onChange={(event) => setSource(event.target.value)}>{sources.map((item) => <option key={item}>{item}</option>)}</select><button onClick={runSource}>Run ETL</button></div>
-        {runs[source] && <p>Run {runs[source]} · {runStatus}</p>}
-        <h3>Recent runs for {source}</h3><ul>{runHistory.map((run) => <li key={run.id}>{run.status}<strong>{run.fetched} fetched · {run.stored} stored</strong></li>)}</ul>
-        <h3>Source health</h3><ul>{sources.map((item) => <li key={item}>{item.replaceAll("_", " ")}<strong>{sourceHealth[item]?.status ?? "No run yet"}</strong></li>)}</ul>
-        <h3>Users</h3><div className="admin-actions"><input aria-label="New username" placeholder="Username" value={username} onChange={(event) => setUsername(event.target.value)} /><input aria-label="New password" placeholder="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} /><button onClick={createUser}>Add user</button></div>
-        <ul>{users.map((user) => <li key={user.id}>{user.username}<span><select aria-label={`Role for ${user.username}`} value={user.role} onChange={(event) => changeUserRole(user, event.target.value)}><option value="user">User</option><option value="admin">Admin</option></select><button onClick={() => deleteUser(user)}>Delete</button></span></li>)}</ul>
-        <h3>Recent raw records</h3><ul>{raw.map((item, index) => <li key={index}>{item.source} · {item.country || "Global"}<strong>{item.payload.title || "Record"}</strong></li>)}</ul>
-        <h3>API usage</h3><ul>{usage?.by_endpoint.slice(0, 10).map((item) => <li key={item.path}>{item.path}<strong>{item.requests} requests · {item.errors} errors</strong></li>)}</ul>
-        <h3>Quantum Max-Cut job</h3><p>Choose 4–10 countries with stored records. The simulator is used by default.</p>
-        <div className="quantum-form"><input aria-label="Countries for quantum job" placeholder="Spain, France, Germany, Italy" value={quantumItems} onChange={(event) => setQuantumItems(event.target.value)} /><input aria-label="Start date" type="date" value={periodStart} onChange={(event) => setPeriodStart(event.target.value)} /><input aria-label="End date" type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} /><button onClick={submitQuantum}>Submit job</button></div>
-        {quantumResult && <p>Job {quantumResult.status}{quantumResult.result ? ` · ${quantumResult.result.where} · cut ${quantumResult.result.cut_value.toFixed(2)} / ${quantumResult.result.exact_optimum.toFixed(2)} · ratio ${quantumResult.result.approximation_ratio.toFixed(2)}` : ""}</p>}
-      </section>}
-    </div>}
-    {message && <p className="dashboard-message" role="status">{message}</p>}
-  </main>;
+  const user = useAccount();
+  const [tab, set] = useState("Analytics");
+  const [version, update] = useState(0);
+  const health = useData<Health>("health", version, 30000);
+  return (
+    <main className="portal dashboard">
+      <header>
+        <Link href="/">
+          <ArrowLeft size={16} /> Explorer
+        </Link>
+        <strong>{user.name}</strong>
+        <button
+          onClick={async () => {
+            try {
+              await api("auth/logout", "POST");
+            } finally {
+              location.href = "/";
+            }
+          }}
+        >
+          <LogOut size={15} /> Sign out
+        </button>
+      </header>
+      <nav>
+        {[
+          "Analytics",
+          "Profile",
+          "Sources",
+          ...(user.role === "admin"
+            ? ["Users", "Ingestion", "Usage", "Quantum"]
+            : []),
+        ].map((label) => (
+          <button
+            key={label}
+            aria-pressed={tab === label}
+            onClick={() => set(label)}
+          >
+            {label}
+          </button>
+        ))}
+        <button aria-label="Refresh" onClick={() => update(version + 1)}>
+          <RefreshCw size={16} />
+        </button>
+      </nav>
+      {tab === "Analytics" ? (
+        <Analytics version={version} />
+      ) : tab === "Profile" ? (
+        <Profile />
+      ) : tab === "Sources" ? (
+        <section className="panel">
+          <h2>Data sources</h2>
+          <p>
+            Database · {health.data?.database}　Ingestion ·{" "}
+            {health.data?.ingestion}
+          </p>
+          <Table
+            rows={Object.entries(health.data?.sources ?? {}).map(
+              ([source, d]) => ({
+                source,
+                status: d.status,
+                last_success: d.last_success
+                  ? new Date(d.last_success).toLocaleString()
+                  : "—",
+                age_seconds: d.age_seconds,
+                last_error: d.last_error,
+              }),
+            )}
+          />
+          {health.error}
+        </section>
+      ) : (
+        user.role === "admin" && <Admin key={tab} tab={tab} version={version} />
+      )}
+    </main>
+  );
 }

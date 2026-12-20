@@ -1,189 +1,299 @@
-"""JWT authentication and role protected account management."""
+"""Access tokens and single-use refresh sessions backed by MongoDB."""
 
-import hashlib
 import os
-import uuid
 from datetime import timedelta
+from typing import Literal
+from uuid import uuid4
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
-from pydantic import BaseModel, Field
-from sqlalchemy import and_, func, select, update
+from argon2.exceptions import VerificationError
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pymongo.errors import DuplicateKeyError
 
-from app.db import engine, init_db, now, refresh_tokens, users
+from app.db import database, now
 
-router = APIRouter(prefix="/api", tags=["accounts"])
+router = APIRouter(tags=["accounts"])
 hasher = PasswordHasher()
+dummy = hasher.hash(uuid4().hex)
+bearer = HTTPBearer(auto_error=False)
+Role = Literal["user", "admin"]
+ACCESS = 900
+REFRESH = 604800
 
 
 class Credentials(BaseModel):
-    username: str = Field(min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")
-    password: str = Field(min_length=8, max_length=128)
+    model_config = ConfigDict(extra="forbid")
+    email: EmailStr
+    password: str = Field(max_length=128)
 
 
-class ProfileUpdate(BaseModel):
-    username: str | None = Field(default=None, min_length=3, max_length=80, pattern=r"^[a-zA-Z0-9_.-]+$")
+class Register(Credentials):
+    name: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    password: str = Field(min_length=10, max_length=128)
+    role: Role = "user"
 
 
-class RoleUpdate(BaseModel):
-    role: str = Field(pattern=r"^(user|admin)$")
+class Edit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str | None = Field(default=None, min_length=1, max_length=80, pattern=r"\S")
+    email: EmailStr | None = None
+    password: str | None = Field(default=None, min_length=10, max_length=128)
 
 
-class TokenRequest(BaseModel):
+class RoleChange(BaseModel):
+    role: Role
+
+
+class Refresh(BaseModel):
     refresh_token: str
 
 
-def _secret() -> str:
-    value = os.getenv("JWT_SECRET")
-    if not value or len(value) < 32:
-        raise HTTPException(503, "JWT_SECRET must be configured with at least 32 characters")
+def key():
+    value = os.environ["JWT_SECRET"]
+    if len(value) < 32:
+        raise RuntimeError("JWT_SECRET must be at least 32 characters")
     return value
 
 
-def _token(user_id: int, role: str, kind: str, minutes: int) -> tuple[str, str]:
-    identifier = str(uuid.uuid4())
-    token = jwt.encode({"sub": str(user_id), "role": role, "type": kind, "jti": identifier,
-                        "exp": now() + timedelta(minutes=minutes)}, _secret(), algorithm="HS256")
-    return token, identifier
+def public(user):
+    return {"id": user["_id"], **{k: user[k] for k in ("name", "role", "email")}}
 
 
-def _decode(token: str, kind: str) -> dict:
+def create(form):
+    user = {
+        "_id": uuid4().hex,
+        "email": form.email.lower(),
+        "name": form.name.strip(),
+        "role": form.role,
+        "hash": hasher.hash(form.password),
+        "active": True,
+        "version": 1,
+    }
     try:
-        claims = jwt.decode(token, _secret(), algorithms=["HS256"], options={"require": ["sub", "type", "jti", "exp"]})
-        if claims["type"] != kind:
-            raise ValueError("Wrong token type")
-        return claims
-    except (jwt.PyJWTError, ValueError) as error:
-        raise HTTPException(401, "Invalid or expired token") from error
+        database().users.insert_one(user)
+    except DuplicateKeyError:
+        raise HTTPException(409, "Email already registered")
+    return public(user)
 
 
-def current_user(authorization: str | None = Header(default=None)) -> dict:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(401, "Authentication required")
-    claims = _decode(authorization[7:], "access")
-    with engine.connect() as connection:
-        user = connection.execute(select(users).where(and_(users.c.id == int(claims["sub"]), users.c.deleted.is_(False)))).mappings().first()
+def bootstrap():
+    key()
+    db = database()
+    db.users.create_index("email", unique=True)
+    db.sessions.create_index("expires", expireAfterSeconds=0)
+    if os.getenv("ADMIN_PASSWORD") and not db.users.find_one(
+        {"role": "admin", "active": True}
+    ):
+        create(
+            Register(
+                name="Administrator",
+                email=os.environ["ADMIN_EMAIL"],
+                password=os.environ["ADMIN_PASSWORD"],
+                role="admin",
+            )
+        )
+
+
+def decode(token, kind):
+    try:
+        data = jwt.decode(
+            token or "",
+            key(),
+            algorithms=["HS256"],
+            issuer="globalpulse",
+            options={"require": ["exp", "sub", "jti", "kind", "version"]},
+        )
+        if data["kind"] == kind:
+            return data
+    except jwt.InvalidTokenError:
+        pass
+    raise HTTPException(401, "Invalid or expired session")
+
+
+def lookup(data):
+    user = database().users.find_one(
+        {"_id": data["sub"], "active": True, "version": data["version"]}
+    )
     if not user:
-        raise HTTPException(401, "Account unavailable")
-    return dict(user)
-
-
-def require_admin(user: dict = Depends(current_user)) -> dict:
-    if user["role"] != "admin":
-        raise HTTPException(403, "Admin access required")
+        raise HTTPException(401, "Invalid or expired session")
     return user
 
 
-def _public(user: dict) -> dict:
-    return {"id": user["id"], "username": user["username"], "role": user["role"]}
+def current(
+    request: Request, auth: HTTPAuthorizationCredentials | None = Depends(bearer)
+):
+    token = auth.credentials if auth else request.cookies.get("access")
+    user = lookup(decode(token, "access"))
+    request.state.user_id = user["_id"]
+    return user
+
+
+def admin(user=Depends(current)):
+    if user["role"] != "admin":
+        raise HTTPException(403, "Administrator required")
+    return user
+
+
+def issue(user, response):
+    tokens = {}
+    for kind, ttl in [("access", ACCESS), ("refresh", REFRESH)]:
+        expiry = now() + timedelta(seconds=ttl)
+        sid = uuid4().hex
+        token = jwt.encode(
+            {
+                "iss": "globalpulse",
+                "sub": user["_id"],
+                "jti": sid,
+                "version": user["version"],
+                "kind": kind,
+                "iat": now(),
+                "exp": expiry,
+            },
+            key(),
+            algorithm="HS256",
+        )
+        if kind == "refresh":
+            database().sessions.insert_one(
+                {"_id": sid, "user": user["_id"], "expires": expiry}
+            )
+        response.set_cookie(
+            kind,
+            token,
+            max_age=ttl,
+            path="/api",
+            httponly=True,
+            samesite="strict",
+            secure=os.getenv("COOKIE_SECURE") == "true",
+        )
+        tokens[kind + "_token"] = token
+    response.headers["Cache-Control"] = "no-store"
+    return {**tokens, "expires_in": ACCESS, "role": user["role"], "user": public(user)}
 
 
 @router.post("/auth/register", status_code=201)
-def register(body: Credentials) -> dict:
-    init_db()
-    with engine.begin() as connection:
-        if connection.execute(select(users.c.id).where(users.c.username == body.username)).first():
-            raise HTTPException(409, "Username already exists")
-        result = connection.execute(users.insert().values(username=body.username, password_hash=hasher.hash(body.password), role="user", deleted=False, created_at=now()))
-        user_id = result.inserted_primary_key[0]
-    return {"id": user_id, "username": body.username, "role": "user"}
+def register(
+    form: Register,
+    request: Request,
+    auth: HTTPAuthorizationCredentials | None = Depends(bearer),
+):
+    if form.role == "admin":
+        admin(current(request, auth))
+    return create(form)
 
 
 @router.post("/auth/login")
-def login(body: Credentials) -> dict:
-    init_db()
-    with engine.connect() as connection:
-        user = connection.execute(select(users).where(and_(users.c.username == body.username, users.c.deleted.is_(False)))).mappings().first()
+def login(form: Credentials, response: Response):
+    user = database().users.find_one({"email": form.email.lower(), "active": True})
     try:
-        valid = hasher.verify(user["password_hash"] if user else hasher.hash("unknown-user-placeholder"), body.password)
-    except VerifyMismatchError:
-        valid = False
-    if not user or not valid:
-        raise HTTPException(401, "Invalid credentials")
-    access, _ = _token(user["id"], user["role"], "access", 30)
-    refresh, identifier = _token(user["id"], user["role"], "refresh", 60 * 24 * 7)
-    with engine.begin() as connection:
-        connection.execute(refresh_tokens.insert().values(jti_hash=hashlib.sha256(identifier.encode()).hexdigest(), user_id=user["id"], expires_at=now() + timedelta(days=7), revoked=False))
-    return {"access_token": access, "refresh_token": refresh, "expires_in": 1800, "role": user["role"], "token_type": "bearer"}
+        if hasher.verify(user["hash"] if user else dummy, form.password) and user:
+            return issue(user, response)
+    except VerificationError:
+        pass
+    raise HTTPException(401, "Invalid email or password")
+
+
+def consume(request, form):
+    data = decode(
+        form.refresh_token if form else request.cookies.get("refresh"), "refresh"
+    )
+    if not database().sessions.find_one_and_delete(
+        {"_id": data["jti"], "user": data["sub"]}
+    ):
+        raise HTTPException(401, "Invalid or expired session")
+    return lookup(data)
 
 
 @router.post("/auth/refresh")
-def refresh(body: TokenRequest) -> dict:
-    claims = _decode(body.refresh_token, "refresh")
-    key = hashlib.sha256(claims["jti"].encode()).hexdigest()
-    with engine.connect() as connection:
-        row = connection.execute(select(refresh_tokens).where(refresh_tokens.c.jti_hash == key)).mappings().first()
-        user = connection.execute(select(users).where(users.c.id == int(claims["sub"]))).mappings().first()
-    if not row or row["revoked"] or not user or user["deleted"]:
-        raise HTTPException(401, "Invalid refresh token")
-    access, _ = _token(user["id"], user["role"], "access", 30)
-    return {"access_token": access, "expires_in": 1800, "role": user["role"], "token_type": "bearer"}
+def refresh(request: Request, response: Response, form: Refresh | None = None):
+    return issue(consume(request, form), response)
 
 
 @router.post("/auth/logout", status_code=204)
-def logout(body: TokenRequest) -> Response:
-    claims = _decode(body.refresh_token, "refresh")
-    key = hashlib.sha256(claims["jti"].encode()).hexdigest()
-    with engine.begin() as connection:
-        result = connection.execute(update(refresh_tokens).where(and_(refresh_tokens.c.jti_hash == key, refresh_tokens.c.revoked.is_(False))).values(revoked=True))
-    if not result.rowcount:
-        raise HTTPException(401, "Invalid refresh token")
-    return Response(status_code=204)
+def logout(request: Request, response: Response, form: Refresh | None = None):
+    for kind in ("access", "refresh"):
+        response.delete_cookie(kind, path="/api")
+    consume(request, form)
 
 
-def _profile(user_id: int, actor: dict) -> dict:
-    if actor["id"] != user_id and actor["role"] != "admin":
-        raise HTTPException(403, "Own account or admin only")
-    with engine.connect() as connection:
-        user = connection.execute(select(users).where(and_(users.c.id == user_id, users.c.deleted.is_(False)))).mappings().first()
-    if not user:
-        raise HTTPException(404, "User not found")
-    return dict(user)
-
-
-@router.get("/users/{user_id}")
-def get_user(user_id: int, actor: dict = Depends(current_user)) -> dict:
-    return _public(_profile(user_id, actor))
-
-
-@router.put("/users/{user_id}")
-def update_user(user_id: int, body: ProfileUpdate, actor: dict = Depends(current_user)) -> dict:
-    _profile(user_id, actor)
-    if body.username:
-        with engine.begin() as connection:
-            if connection.execute(select(users.c.id).where(and_(users.c.username == body.username, users.c.id != user_id))).first():
-                raise HTTPException(409, "Username already exists")
-            connection.execute(update(users).where(users.c.id == user_id).values(username=body.username))
-    return _public(_profile(user_id, actor))
-
-
-@router.delete("/users/{user_id}", status_code=204)
-def delete_user(user_id: int, actor: dict = Depends(current_user)) -> Response:
-    _profile(user_id, actor)
-    with engine.begin() as connection:
-        connection.execute(update(users).where(users.c.id == user_id).values(deleted=True))
-        connection.execute(update(refresh_tokens).where(refresh_tokens.c.user_id == user_id).values(revoked=True))
-    return Response(status_code=204)
+@router.get("/auth/me")
+def me(user=Depends(current)):
+    return public(user)
 
 
 @router.get("/users")
-def list_users(page: int = 1, limit: int = 20, role: str | None = None, actor: dict = Depends(require_admin)) -> dict:
-    if page < 1 or limit < 1 or limit > 100 or role not in (None, "user", "admin"):
-        raise HTTPException(400, "Invalid pagination or role")
-    condition = users.c.deleted.is_(False)
+def users(
+    page: int = Query(1, ge=1),
+    limit: int = Query(20, ge=1, le=100),
+    role: Role | None = None,
+    _=Depends(admin),
+):
+    q = {"active": True}
     if role:
-        condition = and_(condition, users.c.role == role)
-    with engine.connect() as connection:
-        total = connection.scalar(select(func.count()).select_from(users).where(condition))
-        rows = connection.execute(select(users).where(condition).order_by(users.c.id).limit(limit).offset((page - 1) * limit)).mappings()
-        return {"items": [_public(dict(row)) for row in rows], "total": total, "page": page, "limit": limit}
+        q["role"] = role
+    store = database().users
+    return {
+        "total": store.count_documents(q),
+        "items": [
+            public(u)
+            for u in store.find(q).sort("email").skip((page - 1) * limit).limit(limit)
+        ],
+    }
 
 
-@router.put("/users/{user_id}/role")
-def change_role(user_id: int, body: RoleUpdate, actor: dict = Depends(require_admin)) -> dict:
-    _profile(user_id, actor)
-    with engine.begin() as connection:
-        connection.execute(update(users).where(users.c.id == user_id).values(role=body.role))
-    return _public(_profile(user_id, actor))
+def permitted(user_id: str, user=Depends(current)):
+    if user["_id"] != user_id and user["role"] != "admin":
+        raise HTTPException(403, "Access denied")
+    target = database().users.find_one({"_id": user_id, "active": True})
+    if not target:
+        raise HTTPException(404, "User not found")
+    return target
+
+
+@router.get("/users/{user_id}")
+def profile(target=Depends(permitted)):
+    return public(target)
+
+
+def update(target, fields):
+    if not fields:
+        raise HTTPException(400, "No changes supplied")
+    if target["role"] == "admin" and (
+        fields.get("active") is False or fields.get("role") == "user"
+    ):
+        if database().users.count_documents({"active": True, "role": "admin"}) < 2:
+            raise HTTPException(409, "Keep at least one active administrator")
+    patch = {"$set": fields}
+    if fields.keys() & {"hash", "active", "role"}:
+        patch["$inc"] = {"version": 1}
+    try:
+        result = database().users.find_one_and_update(
+            {"_id": target["_id"], "active": True}, patch, return_document=True
+        )
+    except DuplicateKeyError:
+        raise HTTPException(409, "Email already registered")
+    if not result:
+        raise HTTPException(404, "User not found")
+    return public(result)
+
+
+@router.put("/users/{user_id}")
+def edit(form: Edit, target=Depends(permitted)):
+    fields = form.model_dump(exclude_none=True)
+    if "email" in fields:
+        fields["email"] = fields["email"].lower()
+    if "password" in fields:
+        fields["hash"] = hasher.hash(fields.pop("password"))
+    return update(target, fields)
+
+
+@router.put("/users/{user_id}/role", dependencies=[Depends(admin)])
+def role(form: RoleChange, target=Depends(permitted)):
+    return update(target, {"role": form.role})
+
+
+@router.delete("/users/{user_id}", status_code=204)
+def remove(target=Depends(permitted)):
+    update(target, {"active": False})

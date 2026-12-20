@@ -1,0 +1,243 @@
+.portal {
+  min-height: 100dvh;
+  background: #070e11;
+  color: #edf6f6;
+  font:
+    15px "DM Sans",
+    system-ui,
+    sans-serif;
+  --accent: #78efd5;
+}
+.portal * {
+  box-sizing: border-box;
+}
+.portal header,
+.portal nav,
+.portal .bar,
+.portal .wordmark,
+.portal a,
+.portal button,
+.portal-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.portal a,
+.portal summary,
+.nova .portal-link {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+.nova .portal-link {
+  font: 13px var(--mono);
+  text-transform: uppercase;
+  padding: 10px;
+}
+.portal label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: #c2d4da;
+  max-width: 100%;
+}
+.portal input,
+.portal button,
+.portal select {
+  padding: 11px 14px;
+  font: inherit;
+  color: #f4fdff;
+  background: #101f24;
+  border: 1px solid #375057;
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.portal button,
+.portal select {
+  cursor: pointer;
+}
+.portal button:hover,
+.portal button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.portal .action,
+.portal button.action:hover {
+  background: #78efd5;
+  color: #092425;
+  justify-content: center;
+  font-weight: 700;
+}
+.portal button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.portal p,
+.portal small {
+  color: #abc1c7;
+  line-height: 1.55;
+}
+.portal [role="alert"] {
+  color: #ffb594;
+}
+.portal h1,
+.portal h2 {
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+.portal h1 {
+  font-size: 38px;
+}
+.portal h2 {
+  font-size: 21px;
+}
+.portal .wordmark {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 24px;
+}
+.wordmark svg {
+  color: var(--accent);
+}
+.access {
+  display: grid;
+  grid-template-columns: 1fr minmax(340px, 440px);
+  padding: 6vw 10vw;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+}
+.access-map {
+  position: absolute;
+  inset: 0 40% 0 -12%;
+  background: url("/world-land.svg") center/contain no-repeat;
+  opacity: 0.72;
+  mask-image: radial-gradient(ellipse, #000 5%, transparent 68%);
+}
+.access form,
+.dashboard form {
+  display: grid;
+  gap: 18px;
+}
+.access form {
+  grid-column: 2;
+  padding: 35px;
+  position: relative;
+}
+.access p {
+  margin: 0 0 8px;
+}
+.access .quiet {
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+}
+.dashboard {
+  padding: 24px max(5vw, calc((100vw - 1200px) / 2)) 80px;
+}
+.dashboard header {
+  justify-content: space-between;
+}
+.dashboard nav {
+  padding: 22px 0;
+  border-bottom: 1px solid #2a4147;
+  margin-bottom: 28px;
+  gap: 5px;
+}
+.dashboard nav button {
+  border-color: transparent;
+  background: none;
+}
+.dashboard nav button[aria-pressed="true"] {
+  background: #15302d;
+}
+.dashboard .bar {
+  align-items: flex-end;
+  gap: 16px;
+}
+.dashboard .panel {
+  border-top: 1px solid #304248;
+  padding: 22px 0;
+  margin-top: 18px;
+}
+.dashboard .totals {
+  display: flex;
+  gap: 6vw;
+  margin-top: 32px;
+  color: #b2c9cb;
+}
+.dashboard .totals strong {
+  display: block;
+  color: white;
+  font: 500 clamp(20px, 4vw, 48px) monospace;
+}
+.dashboard table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 12px 0;
+}
+.dashboard td,
+.dashboard th {
+  padding: 13px 10px;
+  text-align: left;
+  border-bottom: 1px solid #263c43;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard th {
+  color: #98b3ba;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+.dashboard td button {
+  display: inline-flex;
+}
+.dashboard pre,
+.dashboard .table-scroll {
+  overflow: auto;
+  max-height: 62vh;
+}
+.dashboard .annual {
+  width: 100%;
+  max-height: 320px;
+}
+.dashboard .annual text {
+  font: 12px monospace;
+  text-anchor: middle;
+}
+.dashboard .annual > text {
+  fill: #bfd2d7;
+}
+@media (max-width: 700px) {
+  .access {
+    display: block;
+    padding: 10vh 12px;
+  }
+  .access-map {
+    inset: -40% 0 50%;
+  }
+  .access form {
+    padding: 20px;
+  }
+  .dashboard {
+    padding: 20px 14px;
+  }
+  .dashboard nav button,
+  .nova .portal-link,
+  .nova .nova-header button {
+    font-size: 11px;
+    padding: 8px;
+  }
+  .dashboard .totals {
+    font-size: 12px;
+  }
+  .dashboard header strong {
+    display: none;
+  }
+  .dashboard .bar label {
+    width: 100%;
+  }
+}

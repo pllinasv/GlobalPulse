@@ -1,4 +1,6 @@
-.venv
-*.db
 .env*
-__pycache__
+.venv
+.next
+node_modules
+**/__pycache__
+*.tsbuildinfo

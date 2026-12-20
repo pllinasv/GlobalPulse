@@ -1,19 +1,5 @@
 # GlobalPulse
 
-## Project 2 platform
-
-Run the complete three-node YugabyteDB, ingestion, API and web stack from a clean clone with `./start.sh`. The script creates an ignored `.env` with random JWT and service secrets and prints the initial admin password once. Docker Compose or Podman Compose is required. The dashboard is at `http://localhost:3000/dashboard`; the API OpenAPI page is at `http://127.0.0.1:8000/docs`. The three database nodes share one container host for local demonstration; production resilience needs nodes on separate hosts.
-
-The API stores normalized records and ETL run logs in YugabyteDB's distributed SQL database. `POST /api/etl/{source}/run` queues an admin-triggered ingestion; `/results`, `/history`, and `/runs/{id}` show progress. The scheduler ingests source data in the background. The browser-facing API sends these requests to an internal gRPC service with a 5-second deadline and a shared secret. The service is not published outside the Docker network. Generated protobuf Python files are built from `backend/proto/ingestion.proto` by the backend Dockerfile.
-
-Users register and sign in at `/dashboard`. Access tokens expire in 30 minutes; refresh tokens expire in seven days and are invalidated at logout. Admin accounts are bootstrapped from the ignored `.env`. Stored analytics are available at `/api/analytics/summary`, `/countries/{country}`, `/timeline`, `/source-overlap`, and `/hazard-context`. Source-overlap and hazard-context show source co-occurrence, not confirmed disease cases or causal effects. Admins can inspect raw records, request statistics, source runs, and users.
-
-Optional quantum jobs use 4–10 countries' weekly stored report counts over a selected period. Edge weight is `1 − correlation` of the two weekly series, with explicit handling of flat series. Depth-one QAOA runs locally on a statevector and is compared with the exact Max-Cut over at most 1,024 assignments. `POST /api/quantum/jobs` returns 202 and a job ID; `GET /api/quantum/jobs/{id}` shows the stored result. Hardware is disabled unless `ENABLE_IBM_HARDWARE=1` and both `IBM_QUANTUM_API_KEY` and `IBM_QUANTUM_INSTANCE` are supplied to the backend. The platform caps hardware submissions at five jobs with 1,024 shots each. Hardware failures fall back to the local simulator.
-
-For local development without Docker, use `DATABASE_URL=sqlite:///./globalpulse.db`, set a 32-character `JWT_SECRET`, then run `cd backend && uv sync && uv run uvicorn app.main:app --reload`. In another terminal run `cd frontend && pnpm install && pnpm dev`. To run the separate ingestion service locally, generate protobuf bindings with `cd backend && uv run python -m grpc_tools.protoc -Iproto --python_out=. --grpc_python_out=. proto/ingestion.proto`, then set `INGESTION_SHARED_SECRET` and start `uv run python -m app.ingestion_server`. Set `INGESTION_GRPC_URL=127.0.0.1:50051` for the REST API to use it. These variables are listed in `.env.example`.
-
-Backend checks: `cd backend && uv run python -m unittest discover -s tests -v`. Frontend checks: `cd frontend && pnpm lint && pnpm build`. `scripts/load_test.py` runs four 60-second tests against a local instance only; set `LOAD_TEST_TOKEN` to a user access token before running it.
-
 GlobalPulse is a global health monitoring and outbreak simulation app. It brings together a map of health-related reports and an interactive environment for exploring hypothetical disease-spread scenarios and response measures.
 
 The app includes a live map and a separate simulation workspace.
@@ -31,9 +17,9 @@ The simulator is for education and exploration. Its outputs are hypothetical, de
 - [CDC Travel Health Notices RSS](https://wwwnc.cdc.gov/travel/page/rss) — current destination health notices, including disease outbreaks and other travel risks. WHO notices are marked as corroborated only when the country and a disease-specific title term also match a CDC travel notice.
 - [World Bank Country API](https://api.worldbank.org/v2/country?format=json) — country names, codes, regions, and available coordinates for organizing and locating information. This endpoint does not require an API key.
 
-The endpoint `GET /api/reports` combines World Bank country locations and life expectancy indicators with WHO Disease Outbreak News, CDC Outbreaks, and CDC Travel Health Notices. Country and indicator data are cached for one day; outbreak notices are cached for six hours. These providers require no API credentials. WHO notices are marked as corroborated only when the country and at least one disease-specific title term match a CDC travel notice; this is a source cross-reference, not a definitive epidemiological status. Life expectancy years vary by country. Notices are not a complete real-time case count or prediction.
+The endpoint `GET /api/reports` combines World Bank country locations and life expectancy indicators with WHO Disease Outbreak News, CDC Outbreaks, and CDC Travel Health Notices. The ingestion service refreshes countries and indicators daily and notices every six hours. These providers require no API credentials. WHO notices are marked as corroborated only when the country and at least one disease-specific title term match a CDC travel notice; this is a source cross-reference, not a definitive epidemiological status. Life expectancy years vary by country. Notices are not a complete real-time case count or prediction.
 
-The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. Results are cached briefly to limit upstream requests. These feeds are not a complete record of everything happening worldwide.
+The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. MongoDB keeps the most recent successful snapshots. These feeds are not a complete record of everything happening worldwide.
 
 The app should display source attribution and report dates wherever source data is shown. These sources provide reporting and country reference data; the simulator uses its own documented rules and assumptions.
 
@@ -53,27 +39,34 @@ backend/              FastAPI application
   app/main.py         Application entry point
 ```
 
-## Development setup
+## Run from a clean checkout
 
-Requirements: Node.js 20.9 or newer, pnpm, uv, and Python 3.10 or newer. Install [pnpm](https://pnpm.io/installation) and [uv](https://docs.astral.sh/uv/getting-started/installation/) using their official instructions.
+If upgrading from YugabyteDB, read the [storage transition notes](PROJECT_STATUS.md) first. Existing data is not automatically migrated.
 
-Start the API in one terminal:
+Install Docker with Compose v2.20.2 or newer and OpenSSL. Run from the repository root in a POSIX shell.
 
-```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
+```sh
+./start.sh
 ```
 
-Start the frontend in another terminal:
+Open [GlobalPulse](http://localhost:3000). Initial downloads and the MongoDB election can take several minutes. Use **Create an account** for standard access. The bootstrap administrator email and generated password are the `ADMIN_EMAIL` and `ADMIN_PASSWORD` entries of the local, ignored `.env`. Keep them private. Changing the file after the first launch does not reset an existing password. Use the profile form to change it. Never share the output of `docker compose config` with resolved secrets.
 
-```bash
-cd frontend
-pnpm install
-pnpm dev
+- [Dashboard](http://localhost:3000/dashboard) shows analytics, profile and source freshness. Administrators also get accounts, ingestion, usage and quantum jobs.
+- [Service status](http://127.0.0.1:8000/api/health) reports MongoDB, gRPC and provider health. A new database starts empty. Refresh the explorer after the initial ingestion.
+- [Interactive OpenAPI](http://127.0.0.1:8000/docs) includes request examples and abbreviated responses. The service uses the `/api` prefix to share the browser origin with Next.js.
+- [Design, API examples and demo](docs/platform.md) and [measured load, resilience, gRPC and QAOA results](docs/evaluation.md).
+
+Stop with `docker compose down` to retain the data. The local Compose stack exposes only the web and API ports on loopback. Its isolated replica set has no database credentials. Do not expose it on a public network. Keep the environment file and volumes together when moving this local installation.
+
+## Tests
+
+```sh
+(cd backend && uv run --python 3.13 --frozen python -m unittest discover -s tests)
+(cd frontend && pnpm install --frozen-lockfile && pnpm lint && node --test tests/*.mjs)
+docker compose run --rm --no-deps quantum python -m unittest test_worker
 ```
 
-Open http://localhost:3000. The backend runs at http://127.0.0.1:8000, and its interactive API documentation is at http://127.0.0.1:8000/docs. The frontend proxies `/api/*` to the backend, so http://localhost:3000/api/health reaches the health endpoint. Set `BACKEND_URL` in `frontend/.env.local` if the backend is hosted elsewhere, then restart Next.js.
+Use Node 22.18+ and pnpm 10.28.2 for local frontend tests. The backend tests use isolated MongoDB fixtures and mocked providers. The last command requires the initial Compose build.
 
 ## Simulations
 
@@ -86,9 +79,9 @@ Five cells start active. Each turn, an active cell has one chance to affect each
 
 These are uncalibrated educational rules. They cannot forecast real outbreaks or fires. Run the model tests from `frontend` with `node --test tests/simulation.test.mjs` on Node 22.18+ with native TypeScript support.
 
-## Next steps for development
+## Deployment considerations
 
-**Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
+Check source terms before redistributing data. The dashboard reports freshness and failures for each feed. Country names in headlines remain a heuristic.
 
 Improve accessibility and small-screen layouts across the maps and data panels.
 
@@ -98,4 +91,4 @@ The vector atlas opens at `/`. The previous `/preview` link still works. Visit `
 
 Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
 
-The map uses Natural Earth boundaries at 1:110 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.
+The map uses Natural Earth boundaries at 1:50 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.

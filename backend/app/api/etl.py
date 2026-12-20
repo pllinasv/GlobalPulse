@@ -1,163 +1,114 @@
-"""Scheduled, idempotent ingestion of normalized public-source records."""
+import os
+import json
+from functools import lru_cache
 
-import uuid
-import threading
-from datetime import datetime, timezone
+import grpc
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
+from fastapi.responses import StreamingResponse
+from google.protobuf.json_format import MessageToDict
+from app.api.auth import admin
+from app.db import database
+from app.sources import INTERVALS
+from app.rpc import ingestion_pb2 as pb, ingestion_pb2_grpc as rpc
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
-from sqlalchemy import and_, func, select, update
+router = APIRouter(tags=["ingestion"], dependencies=[Depends(admin)])
+STATUS = {
+    grpc.StatusCode.INVALID_ARGUMENT: 400,
+    grpc.StatusCode.NOT_FOUND: 404,
+    grpc.StatusCode.UNAVAILABLE: 503,
+    grpc.StatusCode.DEADLINE_EXCEEDED: 504,
+    grpc.StatusCode.RESOURCE_EXHAUSTED: 429,
+    grpc.StatusCode.UNAUTHENTICATED: 502,
+}
 
-from app.api import events, reports
-from app.api.auth import require_admin
-from app.db import engine, etl_runs, now, records
 
-router = APIRouter(prefix="/api/etl", tags=["ingestion"])
+@lru_cache
+def channel():
+    return grpc.insecure_channel(os.getenv("GRPC_TARGET", "ingestion:50051"))
 
 
-def _countries() -> list[dict]:
+def invoke(method, request, timeout=4):
     try:
-        return reports._cached("countries", reports.timedelta(days=1), reports._countries)
-    except (OSError, ValueError):
-        return reports._offline_countries()
+        return getattr(rpc.IngestionStub(channel()), method)(
+            request,
+            timeout=timeout,
+            metadata=(("x-secret", os.environ["GRPC_SECRET"]),),
+        )
+    except grpc.RpcError as e:
+        raise HTTPException(
+            STATUS.get(e.code(), 502), "Ingestion: " + e.code().name
+        ) from e
 
 
-def _fetch(source: str) -> list[dict]:
-    if source == "world_bank":
-        return reports._indicators(_countries())
-    if source == "who":
-        return reports._reports(_countries())
-    if source == "cdc":
-        return reports._cdc_reports(_countries())
-    if source == "cdc_travel":
-        return reports._cdc_travel_reports(_countries())
-    if source == "gdelt":
-        return events._news()
-    if source == "gdacs":
-        return events._disasters()
-    if source == "usgs":
-        return events._earthquakes()
-    raise ValueError("Unknown source")
+def encode(message):
+    return MessageToDict(
+        message,
+        preserving_proto_field_name=True,
+        always_print_fields_with_no_presence=True,
+    )
 
 
-SOURCES = ("world_bank", "who", "cdc", "cdc_travel", "gdelt", "gdacs", "usgs")
-MIN_RUN_GAP = {"world_bank": 3600, "who": 3600, "cdc": 3600, "cdc_travel": 3600,
-               "gdelt": 300, "gdacs": 300, "usgs": 60}
-
-
-def _date(value: object) -> datetime | None:
-    if value is None:
-        return None
-    raw = str(value)
-    try:
-        result = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-        return result if result.tzinfo else result.replace(tzinfo=timezone.utc)
-    except ValueError:
-        try:
-            from email.utils import parsedate_to_datetime
-            return parsedate_to_datetime(raw)
-        except (ValueError, TypeError):
-            return None
-
-
-def run_etl(run_id: str, source: str) -> None:
-    try:
-        items = _fetch(source)
-        stored = 0
-        with engine.begin() as connection:
-            for item in items:
-                external_id = str(item.get("id") or item.get("url") or item.get("code") or "")
-                if not external_id:
-                    continue
-                key = and_(records.c.source == source, records.c.external_id == external_id)
-                values = {"kind": item.get("kind", "indicator" if source == "world_bank" else "notice"),
-                          "country": item.get("country"), "published": _date(item.get("published") or item.get("year")),
-                          "value": item.get("value"), "payload": item, "stored_at": now()}
-                if connection.execute(select(records.c.id).where(key)).first():
-                    connection.execute(update(records).where(key).values(**values))
-                else:
-                    connection.execute(records.insert().values(source=source, external_id=external_id, **values))
-                    stored += 1
-            connection.execute(update(etl_runs).where(etl_runs.c.id == run_id).values(status="done", ended_at=now(), fetched=len(items), stored=stored))
-    except Exception as error:
-        with engine.begin() as connection:
-            connection.execute(update(etl_runs).where(etl_runs.c.id == run_id).values(status="failed", ended_at=now(), error=str(error)[:1000]))
-
-
-def start_run(source: str, background: BackgroundTasks | None = None, request_key: str | None = None, run_async: bool = False) -> str:
-    if source not in SOURCES:
+def validate(source):
+    if source not in INTERVALS:
         raise HTTPException(404, "Unknown source")
-    run_id = str(uuid.uuid4())
-    with engine.begin() as connection:
-        if request_key:
-            previous = connection.scalar(select(etl_runs.c.id).where(etl_runs.c.request_key == request_key))
-            if previous:
-                return previous
-        last = connection.scalar(select(etl_runs.c.started_at).where(etl_runs.c.source == source).order_by(etl_runs.c.started_at.desc()).limit(1))
-        if last and (now().replace(tzinfo=None) - last.replace(tzinfo=None)).total_seconds() < MIN_RUN_GAP[source]:
-            raise HTTPException(429, "Source cooldown is active")
-        connection.execute(etl_runs.insert().values(id=run_id, source=source, request_key=request_key, status="queued", started_at=now(), fetched=0, stored=0))
-    if background is None:
-        if run_async:
-            threading.Thread(target=run_etl, args=(run_id, source), daemon=True).start()
-        else:
-            run_etl(run_id, source)
-    else:
-        background.add_task(run_etl, run_id, source)
-    return run_id
 
 
-@router.post("/{source}/run", status_code=202)
-def trigger(source: str, background: BackgroundTasks, idempotency_key: str | None = Header(default=None), admin: dict = Depends(require_admin)) -> dict:
-    if idempotency_key and len(idempotency_key) > 100:
-        raise HTTPException(400, "Idempotency key is too long")
-    from app.grpc_client import client
-    run_id = client.start(source, idempotency_key) if client.enabled else start_run(source, background, idempotency_key)
-    return {"run_id": run_id, "status": "queued"}
+@router.post("/etl/{source}/run", status_code=202)
+def start(
+    source: str,
+    key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
+):
+    validate(source)
+    return encode(invoke("StartRun", pb.StartRequest(source=source, request_key=key)))
 
 
-def _run(row: dict) -> dict:
-    return {key: value for key, value in row.items()}
-
-
-@router.get("/runs/{run_id}")
-def get_run(run_id: str, admin: dict = Depends(require_admin)) -> dict:
-    from app.grpc_client import client
-    if client.enabled:
-        return client.get(run_id)
-    with engine.connect() as connection:
-        row = connection.execute(select(etl_runs).where(etl_runs.c.id == run_id)).mappings().first()
-    if not row:
-        raise HTTPException(404, "Run not found")
-    return _run(dict(row))
-
-
-@router.get("/{source}/results")
-def latest(source: str, admin: dict = Depends(require_admin)) -> dict:
-    if source not in SOURCES:
-        raise HTTPException(404, "Unknown source")
-    from app.grpc_client import client
-    if client.enabled:
-        items = client.list(source, 1, 1)["items"]
-        if not items:
-            raise HTTPException(404, "No runs yet")
-        return items[0]
-    with engine.connect() as connection:
-        row = connection.execute(select(etl_runs).where(etl_runs.c.source == source).order_by(etl_runs.c.started_at.desc()).limit(1)).mappings().first()
+@router.get("/etl/{source}/results")
+def latest(source: str):
+    validate(source)
+    row = database().runs.find_one({"source": source}, sort=[("started", -1)])
     if not row:
         raise HTTPException(404, "No runs yet")
-    return _run(dict(row))
+    return encode(invoke("GetRun", pb.RunRequest(run_id=row["_id"])))
 
 
-@router.get("/{source}/history")
-def history(source: str, page: int = 1, limit: int = 20, admin: dict = Depends(require_admin)) -> dict:
-    if source not in SOURCES:
-        raise HTTPException(404, "Unknown source")
-    if page < 1 or limit < 1 or limit > 100:
-        raise HTTPException(400, "Invalid pagination")
-    from app.grpc_client import client
-    if client.enabled:
-        return client.list(source, page, limit)
-    with engine.connect() as connection:
-        total = connection.scalar(select(func.count()).select_from(etl_runs).where(etl_runs.c.source == source))
-        rows = connection.execute(select(etl_runs).where(etl_runs.c.source == source).order_by(etl_runs.c.started_at.desc()).limit(limit).offset((page - 1) * limit)).mappings()
-        return {"items": [_run(dict(row)) for row in rows], "total": total, "page": page, "limit": limit}
+@router.get("/etl/{source}/history")
+def history(
+    source: str,
+    page: int = Query(1, ge=1, le=1000000),
+    limit: int = Query(20, ge=1, le=100),
+):
+    validate(source)
+    return encode(
+        invoke("ListRuns", pb.HistoryRequest(source=source, page=page, limit=limit))
+    )
+
+
+@router.get("/etl/runs/{run_id}")
+def get_run(run_id: str):
+    """Read the stored progress for one ingestion run."""
+    return encode(invoke("GetRun", pb.RunRequest(run_id=run_id)))
+
+
+@router.get("/runs/{run_id}/watch")
+def watch(run_id: str):
+    request = pb.RunRequest(run_id=run_id)
+    invoke("GetRun", request)
+
+    def stream():
+        try:
+            for update in invoke("WatchRun", request, 90):
+                yield "data: " + json.dumps(encode(update)) + "\n\n"
+        except grpc.RpcError as e:
+            yield (
+                "data: "
+                + json.dumps(
+                    {"status": "disconnected", "finished": True, "error": e.code().name}
+                )
+                + "\n\n"
+            )
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
