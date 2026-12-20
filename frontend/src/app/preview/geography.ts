@@ -1,7 +1,7 @@
 import { geoGraticule, geoNaturalEarth1, geoPath } from "d3-geo";
 import { feature, mesh } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
-import world from "world-atlas/countries-50m.json";
+import world from "world-atlas/countries-110m.json";
 
 const atlas = world as unknown as Topology<{
   countries: GeometryCollection<{ name: string }>;

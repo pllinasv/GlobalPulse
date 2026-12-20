@@ -1,12 +1,12 @@
 export type Point = { country: string; lat: number; lng: number };
 const palette = [
-  "#ffb464",
-  "#72efce",
-  "#fd8299",
-  "#aed4ff",
-  "#ffd97c",
-  "#caadff",
+  "#a45b3c",
+  "#58734b",
+  "#b18b36",
+  "#53717b",
+  "#7d6a86",
+  "#986f58",
 ];
 export function rankColor(rank: number) {
-  return palette[rank] ?? "#9ec7c3";
+  return palette[rank] ?? "#71816c";
 }
