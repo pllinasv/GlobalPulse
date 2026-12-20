@@ -17,9 +17,9 @@ The simulator is for education and exploration. Its outputs are hypothetical, de
 - [CDC Travel Health Notices RSS](https://wwwnc.cdc.gov/travel/page/rss) — current destination health notices, including disease outbreaks and other travel risks. WHO notices are marked as corroborated only when the country and a disease-specific title term also match a CDC travel notice.
 - [World Bank Country API](https://api.worldbank.org/v2/country?format=json) — country names, codes, regions, and available coordinates for organizing and locating information. This endpoint does not require an API key.
 
-The endpoint `GET /api/reports` combines World Bank country locations and life expectancy indicators with WHO Disease Outbreak News, CDC Outbreaks, and CDC Travel Health Notices. Country and indicator data are cached for one day; outbreak notices are cached for six hours. These providers require no API credentials. WHO notices are marked as corroborated only when the country and at least one disease-specific title term match a CDC travel notice; this is a source cross-reference, not a definitive epidemiological status. Life expectancy years vary by country. Notices are not a complete real-time case count or prediction.
+The endpoint `GET /api/reports` combines World Bank country locations and life expectancy indicators with WHO Disease Outbreak News, CDC Outbreaks, and CDC Travel Health Notices. The ingestion service refreshes countries and indicators daily and notices every six hours. These providers require no API credentials. WHO notices are marked as corroborated only when the country and at least one disease-specific title term match a CDC travel notice; this is a source cross-reference, not a definitive epidemiological status. Life expectancy years vary by country. Notices are not a complete real-time case count or prediction.
 
-The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. Results are cached briefly to limit upstream requests. These feeds are not a complete record of everything happening worldwide.
+The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. MongoDB keeps the most recent successful snapshots. These feeds are not a complete record of everything happening worldwide.
 
 The app should display source attribution and report dates wherever source data is shown. These sources provide reporting and country reference data; the simulator uses its own documented rules and assumptions.
 
@@ -39,27 +39,32 @@ backend/              FastAPI application
   app/main.py         Application entry point
 ```
 
-## Development setup
+## Run from a clean checkout
 
-Requirements: Node.js 20.9 or newer, pnpm, uv, and Python 3.10 or newer. Install [pnpm](https://pnpm.io/installation) and [uv](https://docs.astral.sh/uv/getting-started/installation/) using their official instructions.
+Install Docker with Compose v2.20.2 or newer and OpenSSL. Run from the repository root in a POSIX shell.
 
-Start the API in one terminal:
-
-```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
+```sh
+./start.sh
 ```
 
-Start the frontend in another terminal:
+Open [GlobalPulse](http://localhost:3000). Initial downloads and the MongoDB election can take several minutes. Use **Create an account** for standard access. The bootstrap administrator email and generated password are the `ADMIN_EMAIL` and `ADMIN_PASSWORD` entries of the local, ignored `.env`. Keep them private. Changing the file after the first launch does not reset an existing password. Use the profile form to change it. Never share the output of `docker compose config` with resolved secrets.
 
-```bash
-cd frontend
-pnpm install
-pnpm dev
+- [Dashboard](http://localhost:3000/dashboard) shows analytics, profile and source freshness. Administrators also get accounts, ingestion, usage and quantum jobs.
+- [Service status](http://127.0.0.1:8000/api/health) reports MongoDB, gRPC and provider health. A new database starts empty. Refresh the explorer after the initial ingestion.
+- [Interactive OpenAPI](http://127.0.0.1:8000/docs) includes request examples and abbreviated responses. The service uses the `/api` prefix to share the browser origin with Next.js.
+- [Design, API examples and demo](docs/platform.md) and [measured load, resilience, gRPC and QAOA results](docs/evaluation.md).
+
+Stop with `docker compose down` to retain the data. The local Compose stack exposes only the web and API ports on loopback. Its isolated replica set has no database credentials. Do not expose it on a public network. Keep the environment file and volumes together when moving this local installation.
+
+## Tests
+
+```sh
+(cd backend && uv run --python 3.13 --frozen python -m unittest discover -s tests)
+(cd frontend && pnpm install --frozen-lockfile && pnpm lint && node --test tests/*.mjs)
+docker compose run --rm --no-deps quantum python -m unittest test_worker
 ```
 
-Open http://localhost:3000. The backend runs at http://127.0.0.1:8000, and its interactive API documentation is at http://127.0.0.1:8000/docs. The frontend proxies `/api/*` to the backend, so http://localhost:3000/api/health reaches the health endpoint. Set `BACKEND_URL` in `frontend/.env.local` if the backend is hosted elsewhere, then restart Next.js.
+Use Node 22.18+ and pnpm 10.28.2 for local frontend tests. The backend tests use isolated MongoDB fixtures and mocked providers. The last command requires the initial Compose build.
 
 ## Simulations
 
@@ -72,9 +77,9 @@ Five cells start active. Each turn, an active cell has one chance to affect each
 
 These are uncalibrated educational rules. They cannot forecast real outbreaks or fires. Run the model tests from `frontend` with `node --test tests/simulation.test.mjs` on Node 22.18+ with native TypeScript support.
 
-## Next steps for development
+## Deployment considerations
 
-**Finish and harden the data feeds** — verify provider behavior in the deployed environment, improve country and location matching, and show clear per-source update times and availability.
+Check source terms before redistributing data. The dashboard reports freshness and failures for each feed. Country names in headlines remain a heuristic.
 
 Improve accessibility and small-screen layouts across the maps and data panels.
 
