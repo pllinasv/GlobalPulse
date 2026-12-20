@@ -1,0 +1,31 @@
+.dashboard { min-height: 100dvh; padding: 0 4vw 5vw; background: #f3f0e8; color: #27352d; font: 15px "DM Sans", sans-serif; }
+.dashboard header { display: flex; align-items: center; gap: 20px; min-height: 70px; border-bottom: 1px solid #d9d2c4; }
+.dashboard header a { color: #27352d; font-size: 22px; font-weight: 700; text-decoration: none; }
+.dashboard header button { margin-left: auto; }
+.dashboard button, .dashboard select, .dashboard input { padding: 9px 12px; border: 1px solid #c9c4b8; border-radius: 6px; background: #fffdf8; color: #27352d; }
+.dashboard button { cursor: pointer; }
+.dashboard button:hover { background: #dce4d5; }
+.auth-card { display: grid; gap: 16px; max-width: 420px; margin: 8vh auto; padding: 28px; border: 1px solid #d9d2c4; border-radius: 10px; background: #faf8f2; }
+.auth-card h1, .auth-card p { margin: 0; }
+.auth-card label { display: grid; gap: 6px; }
+.auth-card div, .admin-actions { display: flex; gap: 10px; }
+.admin-actions { flex-wrap: wrap; }
+.admin-actions input { min-width: 0; flex: 1 1 120px; }
+.quantum-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.quantum-form input:first-child { flex: 1 1 100%; }
+.dashboard-grid li span { display: flex; align-items: center; gap: 6px; }
+.dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding-top: 24px; }
+.dashboard-grid section { min-width: 0; padding: 22px; border: 1px solid #d9d2c4; border-radius: 10px; background: #faf8f2; }
+.dashboard-grid section h1, .dashboard-grid section h2 { margin-top: 0; }
+.source-cards { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.source-cards div { display: grid; min-width: 100px; gap: 5px; padding: 12px; background: #e9e5db; }
+.source-cards strong { font-size: 22px; }
+.source-cards span { text-transform: capitalize; }
+.dashboard-grid svg { width: 100%; }
+.chart-key { display: flex; flex-wrap: wrap; gap: 10px; }
+.chart-key span { display: flex; align-items: center; gap: 4px; }
+.chart-key i { width: 9px; height: 9px; border-radius: 50%; }
+.dashboard-grid ul { padding: 0; list-style: none; }
+.dashboard-grid li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #d9d2c4; }
+.dashboard-message { max-width: 700px; padding: 12px; border: 1px solid #b18b36; background: #fff7da; }
+@media (max-width: 760px) { .dashboard-grid { grid-template-columns: 1fr; } }

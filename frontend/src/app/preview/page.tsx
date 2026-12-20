@@ -18,6 +18,7 @@ import CountryHistory from "./CountryHistory";
 import Scenario from "../simulations/Scenario";
 import type { Mode } from "../simulations/model";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { type Point, rankColor } from "./locations";
 const NetworkMap = dynamic(() => import("./Network"), {
   ssr: false,
@@ -321,6 +322,7 @@ export default function Preview() {
               {i ? "Simulations" : "Explorer"}
             </button>
           ))}
+          <Link href="/dashboard">Dashboard</Link>
         </nav>
         <span>
           <Radio size={16} />

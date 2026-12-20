@@ -62,6 +62,7 @@
 .source-error p { color: var(--muted); line-height: 1.5; }
 .source-error button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 5px; background: #52674f; color: #fffaf1; }
 .nova-header .status-retry { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: #fffdf8; color: #27352d; font-size: 11px; text-transform: none; }
+.nova-header nav a { padding: 9px 14px; color: #344438; font-size: 13px; font-weight: 600; text-decoration: none; }
 .filterline .year-filter { color: #344438; }
 .layers button,
 .maptools button,
