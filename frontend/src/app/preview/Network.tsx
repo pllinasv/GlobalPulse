@@ -85,6 +85,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
     () =>
       zoom<SVGSVGElement, unknown>()
         .scaleExtent([1, 32])
+        .filter((event) => event.type === "wheel" || event.type === "dblclick")
         .translateExtent([
           [-80, -70],
           [width + 80, height + 70],
@@ -279,7 +280,7 @@ export default function Network({ items, points, ranks, choose, tab }: Props) {
         <svg
           ref={ref}
           viewBox={"0 0 " + width + " " + height}
-          aria-label="World atlas. Scroll or pinch to zoom and drag to pan."
+          aria-label="World atlas. Scroll to zoom, or use the map controls."
           tabIndex={0}
           onKeyDown={(e) => {
             const move: Record<string, [number, number]> = {
