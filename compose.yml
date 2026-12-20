@@ -52,6 +52,13 @@ services:
         quit(1)
   api:
     <<: *app
+    environment:
+      <<: *env
+      JWT_SECRET: ${JWT_SECRET:?Run ./start.sh}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run ./start.sh}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      UI_ORIGIN: http://localhost:${WEB_PORT:-3000}
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
   web:
     build: ./frontend
