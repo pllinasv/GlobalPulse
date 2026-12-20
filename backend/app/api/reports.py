@@ -3,6 +3,7 @@
 import json
 import re
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 from email.utils import parsedate_to_datetime
@@ -226,30 +227,24 @@ def list_reports() -> dict:
     except (OSError, ValueError, json.JSONDecodeError):
         countries = _offline_countries()
         country_status = "unavailable"
-    try:
-        indicators = _cached("indicators", timedelta(days=1), lambda: _indicators(countries))
-        indicator_status = "live"
-    except (OSError, ValueError, json.JSONDecodeError):
-        indicators = []
-        indicator_status = "unavailable"
-    try:
-        reports = _cached("who-don-reports", timedelta(hours=6), lambda: _reports(countries))
-        report_status = "live"
-    except (OSError, ValueError, json.JSONDecodeError):
-        reports = []
-        report_status = "unavailable"
-    try:
-        cdc_reports = _cached("cdc-outbreak-reports", timedelta(hours=6), lambda: _cdc_reports(countries))
-        cdc_status = "live"
-    except (OSError, ValueError, ET.ParseError):
-        cdc_reports = []
-        cdc_status = "unavailable"
-    try:
-        travel_reports = _cached("cdc-travel-notices", timedelta(hours=6), lambda: _cdc_travel_reports(countries))
-        travel_status = "live"
-    except (OSError, ValueError, ET.ParseError):
-        travel_reports = []
-        travel_status = "unavailable"
+    # These feeds only depend on the country list, so fetch them together.
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = {
+            "indicators": executor.submit(_cached, "indicators", timedelta(days=1), lambda: _indicators(countries)),
+            "who": executor.submit(_cached, "who-don-reports", timedelta(hours=6), lambda: _reports(countries)),
+            "cdc": executor.submit(_cached, "cdc-outbreak-reports", timedelta(hours=6), lambda: _cdc_reports(countries)),
+            "travel": executor.submit(_cached, "cdc-travel-notices", timedelta(hours=6), lambda: _cdc_travel_reports(countries)),
+        }
+    def result(name: str, errors: tuple[type[Exception], ...]) -> tuple[list[dict], str]:
+        try:
+            return futures[name].result(), "live"
+        except errors:
+            return [], "unavailable"
+
+    indicators, indicator_status = result("indicators", (OSError, ValueError, json.JSONDecodeError))
+    reports, report_status = result("who", (OSError, ValueError, json.JSONDecodeError))
+    cdc_reports, cdc_status = result("cdc", (OSError, ValueError, ET.ParseError))
+    travel_reports, travel_status = result("travel", (OSError, ValueError, ET.ParseError))
     # Cross-source matches require the same country and at least one disease-specific title term.
     reports = [report.copy() for report in reports]
     for who_report in reports:

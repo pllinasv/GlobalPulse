@@ -57,6 +57,11 @@
 .layers { top: 3%; right: 2.5%; }
 .year-filter { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
 .year-filter select { max-width: 115px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fffdf8; color: #27352d; font: inherit; }
+.source-error { position: absolute; z-index: 2; top: 38%; left: 36%; max-width: 320px; padding: 20px; border: 1px solid var(--line); border-radius: 8px; background: #faf8f2; box-shadow: 0 10px 28px #403b2b20; }
+.source-error strong { color: #27352d; }
+.source-error p { color: var(--muted); line-height: 1.5; }
+.source-error button { padding: 8px 11px; border: 1px solid var(--line); border-radius: 5px; background: #52674f; color: #fffaf1; }
+.nova-header .status-retry { padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: #fffdf8; color: #27352d; font-size: 11px; text-transform: none; }
 .filterline .year-filter { color: #344438; }
 .layers button,
 .maptools button,
@@ -122,6 +127,7 @@
   .layers .year-filter { width: 100%; }
   .layers button { gap: 4px; padding: 6px 1px; font-size: 11px; }
   .network { order: 2; width: 100%; height: 53vw; }
+  .source-error { position: relative; inset: auto; order: 3; width: 100%; max-width: none; }
   .maptools { order: 3; }
   .map-key { order: 4; flex-wrap: wrap; }
   .history { order: 5; width: 100%; flex-wrap: wrap; gap: 6px; }

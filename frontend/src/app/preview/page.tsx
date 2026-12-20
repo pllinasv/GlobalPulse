@@ -67,17 +67,49 @@ function useFeed<T>(url: string, retry: number) {
   const [error, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    const probe = new AbortController();
+    let finished = false;
+    const probeTimeout = window.setTimeout(() => probe.abort(), 6000);
+    fetch("/api/health", { signal: probe.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("API unavailable");
+      })
+      .catch(() => {
+        if (!finished && !controller.signal.aborted) {
+          fail(true);
+          controller.abort();
+        }
+      })
+      .finally(() => window.clearTimeout(probeTimeout));
+    const timeout = window.setTimeout(() => {
+      fail(true);
+      controller.abort();
+    }, 30000);
     fail(false);
     fetch(url, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw Error();
         return response.json();
       })
-      .then(set)
+      .then((payload) => {
+        set(payload);
+        fail(false);
+      })
       .catch(() => {
         if (!controller.signal.aborted) fail(true);
+      })
+      .finally(() => {
+        finished = true;
+        window.clearTimeout(timeout);
+        probe.abort();
       });
-    return () => controller.abort();
+    return () => {
+      finished = true;
+      window.clearTimeout(timeout);
+      window.clearTimeout(probeTimeout);
+      controller.abort();
+      probe.abort();
+    };
   }, [url, retry]);
   return { data, error };
 }
@@ -302,6 +334,7 @@ export default function Preview() {
                 : unavailable
                   ? "Partial data"
                   : "Connected"}
+          {feed.error && !lab && <button className="status-retry" onClick={() => refresh((n) => n + 1)}>Retry</button>}
         </span>
       </header>
       {lab ? (
@@ -330,6 +363,11 @@ export default function Preview() {
               ranks={ranks}
               choose={choose}
             />
+            {feed.error && !feed.data && <div className="source-error" role="alert">
+              <strong>Couldn’t load source reports</strong>
+              <p>Check that the data service is running, then try again.</p>
+              <button onClick={() => refresh((n) => n + 1)}>Retry connection</button>
+            </div>}
             <div className="layers">
               {tab === 0 && <label className="year-filter">
                 <span>Year</span>
@@ -602,7 +640,7 @@ export default function Preview() {
                   key={tab + query + region + outbreakYear + focus?.country}
                 >
                   {feed.error ? (
-                    <p>Couldn’t refresh data. Try again.</p>
+                    <p>Data service unavailable. Check that the backend is running, then retry.</p>
                   ) : !feed.data ? (
                     <p>Loading sources…</p>
                   ) : !list.length ? (
