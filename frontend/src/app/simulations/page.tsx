@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Mode } from "./model";
 import Scenario from "./Scenario";
+import WorldGame from "./WorldGame";
 export default function Simulations() {
   const [mode, setMode] = useState<Mode>("outbreak");
   return (
@@ -17,12 +18,12 @@ export default function Simulations() {
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
             >
-              {m === "outbreak" ? "Outbreak" : "Forest fire"}
+              {m === "outbreak" ? "World outbreak" : "Forest fire"}
             </button>
           ))}
         </nav>
       </header>
-      <Scenario key={mode} mode={mode} />
+      {mode === "outbreak" ? <WorldGame /> : <Scenario key={mode} mode={mode} />}
     </main>
   );
 }
