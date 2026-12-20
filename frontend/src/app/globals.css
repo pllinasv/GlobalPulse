@@ -31,7 +31,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .atlas-map .atlas-tooltip::before { border-top-color: #89b4a0; }
 .masthead { position: relative; z-index: 4; display: flex; align-items: center; gap: 30px; height: 70px; padding: 0 3vw; border-bottom: 1px solid #cce5d528; background: #07171aad; backdrop-filter: blur(18px); }
 .identity { display: flex; align-items: center; gap: 10px; }
-.identity-pulse { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #c9f57caa; border-radius: 50%; color: var(--accent); }
+.identity-pulse { display: grid; place-items: center; width: 36px; height: 36px; color: var(--accent); }
 .identity-pulse svg { width: 24px; height: 24px; }
 .identity strong { font: 800 17px Manrope, sans-serif; letter-spacing: -.8px; }
 .header-caption { color: #bbd0c3; font-size: 12px; }

@@ -7,7 +7,8 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
-import { Orbit, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import BrandMark from "./BrandMark";
 import "./platform.css";
 export type Person = {
   id: string;
@@ -128,7 +129,7 @@ export default function Session({ children }: { children: ReactNode }) {
       <div className="access-map" aria-hidden="true" />
       <form onSubmit={submit}>
         <div className="wordmark">
-          <Orbit /> GlobalPulse
+          <BrandMark size={30} /> GlobalPulse
         </div>
         <h1>{register ? "Create account" : "Sign in"}</h1>
         <p>

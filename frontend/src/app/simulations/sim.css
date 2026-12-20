@@ -21,6 +21,9 @@
   gap: 24px;
 }
 .lab header strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font:
     800 19px Manrope,
     sans-serif;
@@ -170,6 +173,13 @@
   padding: 10px;
   border-bottom: 1px solid #38585b;
   white-space: nowrap;
+}
+.compare-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .lab td:nth-child(2),
 .lab th:nth-child(2) {

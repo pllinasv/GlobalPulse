@@ -123,11 +123,25 @@ export default function Scenario({ mode }: { mode: Mode }) {
         <div>
           <h1>{fire ? "Forest fire" : "Outbreak"} simulator</h1>
           <p>
-            Fictional island · Educational model only. No real data, forecasts
-            or emergency guidance.
+            {fire ? (
+              <>
+                Lleida city map: streets, the Segre, parks and Seu Vella from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors (ODbL)</a>. Vegetation and fire spread are synthetic teaching models, not real risk data or emergency guidance.
+              </>
+            ) : (
+              "Fictional island · Educational model only. No real data, forecasts or emergency guidance."
+            )}
           </p>
         </div>
         <button
+          className="save-scenario"
+          title={saved.length >= 4 ? "Remove a saved scenario to save another" : undefined}
+          style={saved.length >= 4 ? {
+            opacity: 1,
+            color: "#293a31",
+            background: "#e7e5dc",
+            borderColor: "#c2bfb4",
+            WebkitTextFillColor: "#293a31",
+          } : undefined}
           onClick={() => {
             play(false);
             persist([{ ...current, id: Date.now() }, ...saved]);
@@ -358,23 +372,25 @@ export default function Scenario({ mode }: { mode: Mode }) {
                   <td colSpan={2} />
                   {saved.map((run) => (
                     <td key={run.id}>
-                      <button
-                        onClick={() => {
-                          setDemo("");
-                          restore(null);
-                          setSettings(run.settings);
-                          seek(run.turn);
-                        }}
-                      >
-                        Load
-                      </button>{" "}
-                      <button
-                        onClick={() =>
-                          persist(saved.filter((r) => r.id !== run.id))
-                        }
-                      >
-                        Remove
-                      </button>
+                      <div className="compare-actions">
+                        <button
+                          onClick={() => {
+                            setDemo("");
+                            restore(null);
+                            setSettings(run.settings);
+                            seek(run.turn);
+                          }}
+                        >
+                          Load
+                        </button>
+                        <button
+                          onClick={() =>
+                            persist(saved.filter((r) => r.id !== run.id))
+                          }
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </td>
                   ))}
                 </tr>

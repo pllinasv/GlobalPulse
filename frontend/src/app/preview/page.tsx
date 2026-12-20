@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Globe2,
-  Orbit,
   FlaskConical,
   ArrowUpRight,
   Search,
@@ -15,6 +14,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import CountryHistory from "./CountryHistory";
+import BrandMark from "../BrandMark";
 import Scenario from "../simulations/Scenario";
 import WorldGame from "../simulations/WorldGame";
 import type { Mode } from "../simulations/model";
@@ -306,7 +306,7 @@ export default function Preview() {
     <main className="nova">
       <header className="nova-header">
         <strong>
-          <Orbit size={24} />
+          <BrandMark size={30} />
           GlobalPulse
         </strong>
         <nav>

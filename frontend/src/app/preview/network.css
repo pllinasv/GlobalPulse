@@ -115,6 +115,22 @@
 .nova .lab h2,
 .feed h2 { font-family: "DM Sans", sans-serif; font-weight: 600; }
 .nova .lab p { color: var(--muted); }
+.nova .lab button:not([aria-pressed="true"]):not(.primary) { color: #293a31; }
+.nova .lab .demo-controls select { color: #293a31; background: #fffdf8; }
+.nova .lab .trend { color: #293a31; background: #edf0e9; border-color: #c9d2c5; }
+.nova .lab .trend h3,
+.nova .lab .trend .trend-legend { color: #293a31; }
+.nova .lab .trend .trend-subtitle,
+.nova .lab .trend .trend-scale,
+.nova .lab .trend .trend-axis { color: #536258; }
+.nova .lab .trend button { color: #293a31; background: #fffdf8; border-color: #c9d2c5; }
+.nova .lab .trend button[aria-pressed="true"] { color: #fffaf1; background: #52674f; border-color: #52674f; }
+.nova .lab .trend-head > div:last-child { display: flex; align-items: center; gap: 8px; }
+.nova .lab .trend .hairline { background: #52674f88; }
+.nova .lab .trend svg path { stroke: #829287; }
+.nova .lab .trend p { color: #536258; }
+.nova .lab select { color: #293a31; }
+.nova .lab button:disabled { opacity: 1; color: #59665b; background: #e7e5dc; border-color: #d5cdbf; cursor: not-allowed; }
 @media (max-width: 1000px) {
   .metrics { width: 24%; }
   .network { left: 28%; }

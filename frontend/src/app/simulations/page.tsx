@@ -4,13 +4,14 @@ import { useState } from "react";
 import type { Mode } from "./model";
 import Scenario from "./Scenario";
 import WorldGame from "./WorldGame";
+import BrandMark from "../BrandMark";
 export default function Simulations() {
   const [mode, setMode] = useState<Mode>("outbreak");
   return (
     <main className="lab">
       <header>
         <Link href="/">← Live map</Link>
-        <strong>GlobalPulse</strong>
+        <strong><BrandMark size={24} /> GlobalPulse</strong>
         <nav aria-label="Simulation">
           {(["outbreak", "wildfire"] as const).map((m) => (
             <button
