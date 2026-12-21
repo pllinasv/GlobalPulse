@@ -1,7 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alerts, Comparison, Modal, Report } from "./Insights";
+import { unseen, type Watch } from "./analysis";
 import { flushSync } from "react-dom";
 import {
+  Bell,
+  Download,
+  ChartLine,
   Delete,
   Activity,
   ArrowUpRight,
@@ -281,44 +286,104 @@ export default function Preview() {
   const [query, search] = useState("");
   const [region, filter] = useState("");
   const [focus, select] = useState<Point | null>(null);
-  const fires = useFeed<Hotspots>("/api/hotspots", retry, tab === 3);
+  const [dialog, show] = useState<
+    "Compare countries" | "Alerts" | "Export report" | null
+  >(null);
+  const [rules, watch] = useState<Watch[]>([]);
+  const [storageError, failSave] = useState(false);
+  function save(next: Watch[]) {
+    watch(next);
+    try {
+      localStorage.setItem(storage + "alerts", JSON.stringify(next));
+      failSave(false);
+    } catch {
+      failSave(true);
+    }
+  }
+  useEffect(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(storage + "alerts") || "[]");
+      if (Array.isArray(data))
+        watch(
+          data.filter(
+            (r) =>
+              r &&
+              [0, 1, 2, 3].includes(r.layer) &&
+              Array.isArray(r.seen) &&
+              typeof r.country === "string",
+          ),
+        );
+    } catch {}
+    const params = new URLSearchParams(location.search);
+    const layer = Number(params.get("layer"));
+    if (tabs[layer]) setTab(layer);
+    if (params.get("q")) {
+      search(params.get("q")!);
+      open(true);
+      raise("feed");
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh((n) => n + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [storage, raise]);
+  const fires = useFeed<Hotspots>(
+    "/api/hotspots",
+    retry,
+    tab === 3 || dialog === "Alerts" || rules.some((r) => r.layer === 3),
+  );
   const feed = tab === 3 ? fires : tab === 2 ? events : health;
-  const records = useMemo<Entry[]>(() => {
-    if (tab === 3) {
-      return (fires.data?.items ?? []).map((r) => ({
-        ...r,
-        country: locationName(r.lng, r.lat),
-        title: `MODIS ${r.satellite} · ${r.frp_mw} MW · confidence ${r.confidence}/100 · ${r.published.slice(11, 16)} UTC · ${r.lat.toFixed(3)}°, ${r.lng.toFixed(3)}°`,
-      }));
-    }
-    const data = health.data;
-    if (tab === 2) {
-      const e = events.data;
-      return e
-        ? [...e.disasters, ...e.earthquakes, ...e.news].map((item) => ({
-            ...item,
-            country: item.country || item.source,
-          }))
-        : [];
-    }
-    if (!data) return [];
-    if (!tab)
-      return data.reports.map((r) => ({
-        ...r,
-        title: r.title.replace(/<\/?(?:em|i|b|strong)>/gi, ""),
-      }));
-    return data.indicators.map((i) => {
-      const p = data.countries.find((c) => c.code === i.code);
-      return {
-        ...i,
-        lat: p?.lat,
-        lng: p?.lng,
-        title: i.value + " years at birth",
-        published: i.year,
-        source: "World Bank",
-      };
-    });
-  }, [tab, health.data, events.data, fires.data]);
+  const layers = useMemo(
+    () =>
+      tabs.map((_, tab): Entry[] => {
+        if (tab === 3) {
+          return (fires.data?.items ?? []).map((r) => ({
+            ...r,
+            country: locationName(r.lng, r.lat),
+            title: `MODIS ${r.satellite} · ${r.frp_mw} MW · confidence ${r.confidence}/100 · ${r.published.slice(11, 16)} UTC · ${r.lat.toFixed(3)}°, ${r.lng.toFixed(3)}°`,
+          }));
+        }
+        const data = health.data;
+        if (tab === 2) {
+          const e = events.data;
+          return e
+            ? [...e.disasters, ...e.earthquakes, ...e.news].map((item) => ({
+                ...item,
+                country: item.country || item.source,
+              }))
+            : [];
+        }
+        if (!data) return [];
+        if (!tab)
+          return data.reports.map((r) => ({
+            ...r,
+            title: r.title.replace(/<\/?(?:em|i|b|strong)>/gi, ""),
+          }));
+        return data.indicators.map((i) => {
+          const p = data.countries.find((c) => c.code === i.code);
+          return {
+            ...i,
+            lat: p?.lat,
+            lng: p?.lng,
+            title: i.value + " years at birth",
+            published: i.year,
+            source: "World Bank",
+          };
+        });
+      }),
+    [health.data, events.data, fires.data],
+  );
+  const records = layers[tab];
+  const unread = useMemo(
+    () => rules.reduce((n, r) => n + unseen(r, layers[r.layer]).length, 0),
+    [rules, layers],
+  );
+  function launch(tool: typeof dialog) {
+    setMenu(null);
+    play(false);
+    show(tool);
+  }
+
   const outbreakYears = useMemo(
     () =>
       Array.from(
@@ -496,6 +561,41 @@ export default function Preview() {
           Exit presentation · Esc
         </button>
       )}
+      {dialog && (
+        <Modal title={dialog} close={() => show(null)}>
+          {dialog === "Compare countries" ? (
+            <Comparison countries={health.data?.countries ?? []} />
+          ) : dialog === "Alerts" ? (
+            <>
+              {storageError && (
+                <p role="alert">Storage unavailable. Changes are temporary.</p>
+              )}
+              <Alerts
+                rules={rules}
+                save={save}
+                layers={layers}
+                names={tabs}
+                tab={tab}
+                countries={health.data?.countries ?? []}
+              />
+            </>
+          ) : (
+            <Report
+              rows={list}
+              label={[
+                tabs[tab],
+                focus?.country,
+                region,
+                query,
+                outbreakYear,
+                index !== last && new Date(dates[index]).toISOString(),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
+        </Modal>
+      )}
       <section className="sky" aria-label="Interactive atlas">
         <NetworkMap
           focus={focus}
@@ -513,7 +613,7 @@ export default function Preview() {
           >
             <Menu size={18} />
             <BrandMark size={30} />
-            GlobalPulse
+            GlobalPulse{unread > 0 && <b className="unread">{unread}</b>}
           </button>
           {menu === "app" && (
             <div className="popover">
@@ -529,6 +629,27 @@ export default function Preview() {
               >
                 <Maximize />
                 Presentation
+              </button>
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  window.dispatchEvent(new Event("atlas-search"));
+                }}
+              >
+                <Search />
+                Global search · ⌘K
+              </button>
+              <button onClick={() => launch("Compare countries")}>
+                <ChartLine />
+                Compare countries
+              </button>
+              <button onClick={() => launch("Alerts")}>
+                <Bell />
+                Alerts {unread || ""}
+              </button>
+              <button onClick={() => launch("Export report")}>
+                <Download />
+                Export report
               </button>
               <Link href="/dashboard">
                 <LayoutDashboard />

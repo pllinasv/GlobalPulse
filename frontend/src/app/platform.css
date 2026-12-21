@@ -360,3 +360,116 @@
     width: 100%;
   }
 }
+.atlas-dialog {
+  width: min(600px, 94vw);
+  max-height: 80dvh;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 20px 70px #0009;
+  font:
+    14px "DM Sans",
+    sans-serif;
+}
+.atlas-dialog::backdrop {
+  background: #010a12a3;
+  backdrop-filter: blur(4px);
+}
+.atlas-dialog .dialog-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.atlas-dialog h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.atlas-dialog .dialog-row :is(input, select, button) {
+  min-width: 0;
+  padding: 10px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--base);
+  font: inherit;
+}
+.atlas-dialog :is(input, select) {
+  flex: 1 1 145px;
+}
+.atlas-dialog a {
+  display: block;
+  text-decoration: none;
+  color: var(--ink);
+  padding: 10px;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.atlas-dialog :is(p, small) {
+  color: var(--muted);
+}
+.atlas-dialog small {
+  display: block;
+  margin-top: 3px;
+}
+.atlas-dialog :is(button, a):hover,
+.atlas-dialog a[aria-current="true"] {
+  background: var(--highlight);
+  color: var(--accent);
+}
+.atlas-dialog :is(td, th, article, section) {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.atlas-dialog table {
+  width: 100%;
+  text-align: left;
+  font: 13px var(--mono);
+}
+.atlas-dialog .print-list a {
+  color: var(--accent);
+  padding: 0;
+}
+.nova .unread {
+  color: var(--amber);
+  font: 13px var(--mono);
+}
+.nova .identity .popover {
+  width: 220px;
+  max-height: calc(100dvh - 90px);
+  overflow: auto;
+}
+@media print {
+  body:has(.print-list) :is(.sky, .dialog-row, .exit-show) {
+    display: none;
+  }
+  body:has(.print-list),
+  .nova:has(.print-list),
+  .atlas-dialog:has(.print-list) {
+    position: static;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    max-height: none;
+    background: white;
+    color: black;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .atlas-dialog::backdrop {
+    background: none;
+    backdrop-filter: none;
+  }
+  .atlas-dialog .print-list article {
+    break-inside: avoid;
+  }
+  .atlas-dialog .print-list a,
+  .atlas-dialog p {
+    color: black;
+  }
+}

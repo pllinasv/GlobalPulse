@@ -1,4 +1,5 @@
 "use client";
+import SearchDialog from "./SearchDialog";
 import {
   useEffect,
   useState,
@@ -123,7 +124,12 @@ export default function Session({ children }: { children: ReactNode }) {
     }
   }
   if (account)
-    return <Account.Provider value={account}>{children}</Account.Provider>;
+    return (
+      <Account.Provider value={account}>
+        {children}
+        <SearchDialog />
+      </Account.Provider>
+    );
   return (
     <main className="portal access">
       <div className="access-map" aria-hidden="true" />
