@@ -72,7 +72,7 @@ export default function WorldGame() {
           <div className="world-map-top"><span>WORLD MAP</span><span>{game ? `DAY ${game.day}` : "CHOOSE A START"}</span></div>
           <svg className="world-game-map" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="World map showing fictional outbreak spread by country">
             <path d={grid} className="world-map-grid" />
-                <defs><marker id="outbreak-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb279" /></marker></defs>
+                <defs><marker id="outbreak-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--amber)" /></marker></defs>
                 {game && places.flatMap((place) => {
                   if (!game.spread[place.id]) return [];
                   const from = project([place.lng, place.lat]);

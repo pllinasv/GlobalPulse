@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, memo, useEffect, useMemo, useRef, useState } from "react";
 import { select } from "d3-selection";
-import { zoom, zoomIdentity, zoomTransform, type D3ZoomEvent } from "d3-zoom";
+import { zoom, zoomIdentity, type D3ZoomEvent } from "d3-zoom";
 import { Plus, Minus, LocateFixed, Network as Links } from "lucide-react";
 import { project, width, height, grid, shape, coast } from "./geography";
 import { rankColor, type Point } from "./locations";
@@ -15,37 +15,45 @@ type Props = {
   points: Point[];
   items: RecordLocation[];
   ranks: string[];
+  focus: Point | null;
   choose: (p: Point) => void;
   tab: number;
 };
 const links = [
-  { name: "WHO", pt: project([6.14, 46.2])!, color: "#a45b3c" },
-  { name: "CDC", pt: project([-84.39, 33.75])!, color: "#58734b" },
-  { name: "CDC Travel", pt: project([-84.39, 33.75])!, color: "#7d6a86" },
+  { name: "WHO", pt: project([6.14, 46.2])!, color: "#ffc06e" },
+  { name: "CDC", pt: project([-84.39, 33.75])!, color: "#55e5d3" },
+  { name: "CDC Travel", pt: project([-84.39, 33.75])!, color: "#b8aaff" },
 ];
-const Base = memo(function Base() {
+const Base = memo(function Base({
+  onCountry,
+  selected,
+}: {
+  onCountry: (name: string) => void;
+  selected?: string;
+}) {
   return (
     <>
       <defs>
         <linearGradient id="land" x1="0" x2=".6" y1="0" y2="1">
-          <stop stopColor="#e5e4d8" />
-          <stop offset="1" stopColor="#cbd4c8" />
+          <stop stopColor="#173943" />
+          <stop offset="1" stopColor="#102933" />
         </linearGradient>
       </defs>
       <path
         d={grid}
-        stroke="#9ca89c"
+        stroke="#4f8795"
         opacity=".17"
         fill="none"
         vectorEffect="non-scaling-stroke"
       />
-      <g fill="url(#land)" stroke="#a8b1a3" strokeWidth=".7">
+      <g fill="url(#land)" stroke="#34616b" strokeWidth=".7">
         {shape.map(({ d, name }) => (
           <path
             key={name}
             d={d}
             vectorEffect="non-scaling-stroke"
-            className="nation"
+            className={name === selected ? "nation selected" : "nation"}
+            onClick={() => onCountry(name)}
           >
             <title>{name}</title>
           </path>
@@ -53,7 +61,7 @@ const Base = memo(function Base() {
       </g>
       <path
         d={coast}
-        stroke="#768a70"
+        stroke="#50848b"
         opacity=".75"
         strokeWidth=".85"
         vectorEffect="non-scaling-stroke"
@@ -62,13 +70,25 @@ const Base = memo(function Base() {
     </>
   );
 });
-const Network = memo(function Network({ items, points, ranks, choose, tab }: Props) {
+const Network = memo(function Network({
+  items,
+  points,
+  ranks,
+  choose,
+  tab,
+  focus,
+}: Props) {
   const ref = useRef<SVGSVGElement>(null);
   const contentRef = useRef<SVGGElement>(null);
   const [view, setView] = useState(zoomIdentity);
   const [lines, toggle] = useState(false);
   const [hover, show] = useState<Point | null>(null);
-  const [ratio, resize] = useState(1);
+  const [bounds, resize] = useState({ w: width, h: height });
+  const ratio = Math.min(width / bounds.w, height / bounds.h);
+  const frameW = bounds.w * ratio,
+    frameH = bounds.h * ratio;
+  const left = (width - frameW) / 2,
+    top = (height - frameH) / 2;
   const controls = useMemo(
     () =>
       zoom<SVGSVGElement, unknown>()
@@ -76,16 +96,18 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
         .duration(0)
         .filter((event) => {
           if (event.type === "wheel" || event.type === "dblclick") return true;
-          return !event.button && !event.ctrlKey && !!ref.current && zoomTransform(ref.current).k > 1;
+          return !event.button && !event.ctrlKey;
         })
         .translateExtent([
-          [-80, -70],
-          [width + 80, height + 70],
+          [-250, -145],
+          [width + 250, height + 145],
         ])
         .on("zoom", (e: D3ZoomEvent<SVGSVGElement, unknown>) => {
           select(contentRef.current).attr("transform", e.transform.toString());
         })
-        .on("end", (e: D3ZoomEvent<SVGSVGElement, unknown>) => setView(e.transform)),
+        .on("end", (e: D3ZoomEvent<SVGSVGElement, unknown>) =>
+          setView(e.transform),
+        ),
     [],
   );
   useEffect(() => {
@@ -93,7 +115,7 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
     const svg = select(node);
     svg.call(controls);
     const observer = new ResizeObserver(() =>
-      resize(Math.max(0.75, Math.min(3.2, width / node.clientWidth))),
+      resize({ w: node.clientWidth || width, h: node.clientHeight || height }),
     );
     observer.observe(node);
     return () => {
@@ -144,6 +166,26 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
         .sort((a, b) => a.rank - b.rank),
     [itemIndex, points, ranks],
   );
+  const selectCountry = useCallback(
+    (name: string) => {
+      const aliases: Record<string, string> = {
+        "United States of America": "United States",
+        "Dem. Rep. Congo": "Congo, Dem. Rep.",
+        "S. Sudan": "South Sudan",
+      };
+      const location = points.find(
+        (p) => p.country === name || p.country === aliases[name],
+      );
+      if (location) choose({ ...location, all: true });
+      else {
+        const match = shape.find((s) => s.name === name);
+        const coords = match && project.invert?.(match.center);
+        if (coords)
+          choose({ country: name, lng: coords[0], lat: coords[1], all: true });
+      }
+    },
+    [points, choose],
+  );
   const [tx, ty] = [view.x, view.y];
   const unit = ratio / view.k;
   const occupied: number[][] = [];
@@ -192,7 +234,11 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
       total: count,
       places,
     }) => {
-      const active = p === hover;
+      const active =
+        p === hover ||
+        (focus?.country === p.country &&
+          focus.lat === p.lat &&
+          focus.lng === p.lng);
       const cluster = places > 1;
       const r =
         count > 1
@@ -202,8 +248,8 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
             : 6;
       const color = rankColor(rank);
       const label =
-        !cluster &&
-        (rank < 5 || view.k > 2) &&
+        (!cluster || rank < 4) &&
+        (rank < 6 || view.k > 2) &&
         fits(px, py - (r + 11) * unit, p.country.length);
       if (label) labeled.add(p.country);
       function activate() {
@@ -216,7 +262,7 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
       }
       return (
         <g
-          className="site"
+          className={"site" + (active ? " active" : "")}
           key={p.country + px + "," + py}
           transform={"translate(" + px + "," + py + ") scale(" + unit + ")"}
           onMouseEnter={() => show(p)}
@@ -248,11 +294,11 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
               strokeDasharray="3 3"
             />
           )}
-          <circle r={r + 6} fill={color} opacity=".13" />
+          <circle r={r + 6} fill={color} opacity=".22" />
           <circle
             r={r + 2}
-            fill="#071013"
-            stroke={color}
+            fill="#08171f"
+            stroke={active ? "#fff" : color}
             strokeWidth={active ? 3 : 1.2}
           />
           <circle r={r - 1} fill={color} />
@@ -271,9 +317,9 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
       <div className="network">
         <svg
           ref={ref}
-          style={{ cursor: view.k > 1 ? "grab" : "default", touchAction: view.k > 1 ? "none" : "pan-y" }}
-          viewBox={"0 0 " + width + " " + height}
-          aria-label="World atlas. Scroll or double-click to zoom. Drag to pan after zooming in."
+          style={{ touchAction: "none" }}
+          viewBox={[left, top, frameW, frameH].join(" ")}
+          aria-label="World atlas. Scroll or double-click to zoom. Drag to pan."
           tabIndex={0}
           onKeyDown={(e) => {
             const move: Record<string, [number, number]> = {
@@ -297,7 +343,14 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
           }}
         >
           <g ref={contentRef} transform={view.toString()}>
-            <Base />
+            <Base
+              onCountry={selectCountry}
+              selected={
+                focus?.country === "United States"
+                  ? "United States of America"
+                  : focus?.country
+              }
+            />
             {tab === 0 &&
               lines &&
               sites.map(({ p, coords: [x, y], agencies }, i) =>
@@ -384,12 +437,10 @@ const Network = memo(function Network({ items, points, ranks, choose, tab }: Pro
         </svg>
         <span className="credit">Natural Earth · 1:110m</span>
         {groups.some((g) => g.places > 1) && (
-          <span className="cluster-note">
-            Select a dotted ring to zoom into nearby locations
-          </span>
+          <span className="cluster-note">Select a ring to zoom</span>
         )}
       </div>
-      <div className="maptools">
+      <div className="maptools" aria-label="Map controls">
         <button
           aria-label="Zoom out"
           disabled={view.k <= 1}

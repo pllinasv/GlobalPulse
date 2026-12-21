@@ -104,6 +104,8 @@ Improve accessibility and small-screen layouts across the maps and data panels.
 
 The vector atlas opens at `/`. The previous `/preview` link still works. Visit `/classic` for the Leaflet map. Use the wheel, pinch, double-click or the zoom buttons to magnify the map. Drag to pan. With the map focused, use the arrow keys to pan, + and − to zoom and Home to reset.
 
+The atlas fills the viewport. Drag any window by its grip, or focus the grip and use the arrow keys. Shift moves it in larger steps. **Manage windows** on the right restores individual windows, hides them all or resets the layout. Positions and visibility are saved in the current browser. The layer selector switches datasets. Search, select a country or open a marker to read records without leaving the map.
+
 Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
 
 The map uses Natural Earth boundaries at 1:50 million via world-atlas, projected with D3. Locations are approximate and the map does not provide street-level detail.
