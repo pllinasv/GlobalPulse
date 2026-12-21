@@ -19,6 +19,8 @@ The simulator is for education and exploration. Its outputs are hypothetical, de
 
 The endpoint `GET /api/reports` combines World Bank country locations and life expectancy indicators with WHO Disease Outbreak News, CDC Outbreaks, and CDC Travel Health Notices. The ingestion service refreshes countries and indicators daily and notices every six hours. These providers require no API credentials. WHO notices are marked as corroborated only when the country and at least one disease-specific title term match a CDC travel notice; this is a source cross-reference, not a definitive epidemiological status. Life expectancy years vary by country. Notices are not a complete real-time case count or prediction.
 
+Select **Hotspots** in the explorer to see thermal detections from [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/content/active_fire/). The map shows up to 500 MODIS detections from the global 24-hour file, ranked by fire radiative power among observations with confidence of at least 80/100. Select a marker or search the feed for satellite, UTC time, coordinates and power in megawatts. One fire can generate multiple detections and other heat sources can trigger detections. Country labels use simplified boundaries.
+
 The separate endpoint `GET /api/events` combines GDELT monitored news articles, GDACS disaster alerts, and significant earthquakes from USGS. News is media coverage, while GDACS alerts and USGS earthquake records are event data; each result includes its source. MongoDB keeps the most recent successful snapshots. These feeds are not a complete record of everything happening worldwide.
 
 The app should display source attribution and report dates wherever source data is shown. These sources provide reporting and country reference data; the simulator uses its own documented rules and assumptions.
@@ -80,9 +82,11 @@ Select **Forest fire** to explore a 64 × 38 grid over Lleida. The streets, park
 
 Run, pause, step, reset or scrub its timeline. Editing a setting starts a new run. Save up to four snapshots in the current browser and origin. Load a snapshot to restore its settings and timeline position.
 
+Choose **Use current weather** to restart with [Open-Meteo](https://open-meteo.com/) conditions for Lleida. The display uses local time. At each restart the model fixes wind and dryness for the whole run. Save the original scenario first to compare both outcomes. Suppression and slope stay unchanged.
+
 Four cells near the Seu Vella start burning. Each turn, an active cell has one chance to affect each untouched neighboring land cell, including diagonals. Updates take effect on the next turn. Fixed pseudo-random draws make runs repeatable. Water blocks spread. A run ends when no active cells remain or after 60 turns.
 
-Each turn represents one hour. A cell burns for three hours. The baseline chance is 0.32 × dryness × (1 − suppression). Eastward wind favors eastward spread and reduces westward spread. The slope control increases the effect of elevation differences on spread.
+Each turn represents one hour. A cell burns for three hours. The baseline chance is 0.32 × dryness × (1 − suppression). Wind favors travel downwind. The bearing indicates where the wind comes from. The slope control increases the effect of elevation differences on spread.
 
 These are uncalibrated educational rules. They cannot forecast real outbreaks or fires. Run both simulation test suites from `frontend` with `node --test tests/*.mjs` on Node 22.18+ with native TypeScript support.
 

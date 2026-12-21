@@ -10,7 +10,7 @@ Register with `POST /api/auth/register` and a JSON object containing name, email
 
 ## Ingestion
 
-Admin sources are `countries`, `indicators`, `who`, `cdc`, `travel`, `news`, `disasters` and `earthquakes`. Send a unique Idempotency-Key header with `POST /api/etl/{source}/run`. A successful request returns 202 and a run ID. Reuse the key on retry. Read the latest run at `GET /api/etl/{source}/results`, the paginated history at `GET /api/etl/{source}/history` and individual runs at `GET /api/etl/runs/{id}`. See the [internal service guide](platform.md#internal-service) for streaming and error mapping.
+Admin sources are `countries`, `indicators`, `who`, `cdc`, `travel`, `news`, `disasters`, `earthquakes`, `weather` and `firms`. Send a unique Idempotency-Key header with `POST /api/etl/{source}/run`. A successful request returns 202 and a run ID. Reuse the key on retry. Read the latest run at `GET /api/etl/{source}/results`, the paginated history at `GET /api/etl/{source}/history` and individual runs at `GET /api/etl/runs/{id}`. See the [internal service guide](platform.md#internal-service) for streaming and error mapping.
 
 ## Analytics
 
@@ -31,3 +31,10 @@ Administrators can query normalized data at `GET /api/admin/records?source=who&p
 `GET /health` and `GET /api/health` report database, ingestion and provider status. The authenticated reports and events routes include age_seconds per source.
 
 Administrators can submit `{"items":["ESP","FRA","DEU","ITA"],"start":2015,"end":2024}` to `POST /api/quantum/jobs` and poll `GET /api/quantum/jobs/{id}`. Inputs are country codes and years. Jobs use shared life expectancy observations. See the [evaluation](evaluation.md) for the objective and hardware controls.
+
+## Environment
+
+Both routes require login. Each returns the latest successful snapshot with status, age_seconds and last_success. On provider failure the previous values remain available with a stale status. Before the first successful download the status is unavailable.
+
+- `GET /api/weather/lleida` returns current conditions at 41.6176° N, 0.6200° E or a null current field. The model rounds and clamps dryness to 0–100 using `100 − humidity_pct + (temperature_c − 20) / 2 − 10 × precipitation_mm`. Wind strength is twice the speed in km/h capped at 100. The wind blows from the supplied compass bearing. These conversions are illustrative assumptions.
+- `GET /api/hotspots` returns items and a limit of 500. The ingestion service deduplicates MODIS observations by satellite, time and coordinates. It retains the strongest detections above or equal to 80/100 confidence. The selected raw records are available at `/api/admin/raw/firms`. The time window refers to the provider file and can lag the current time. Use published for each detection's UTC acquisition time.
