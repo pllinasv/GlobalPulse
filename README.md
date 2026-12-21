@@ -76,9 +76,17 @@ Use Node 22.18+ and pnpm 10.28.2 for local frontend tests. The backend tests use
 
 ## Simulations
 
-Open **Simulations** from the map or visit `/simulations`. The world outbreak game is independent of the live feeds. Choose one of twelve countries as the origin. Each day, spend fictional evolution points on local growth, network reach, or a slower world response, or save the points. Advancing a day updates the map, awards points and records new countries reached. The run ends when every game country has been reached with at least 50% average spread, the world response reaches 100, or 45 days pass. The route network and percentages are invented game rules, not a population or disease model.
+Open **Simulations** from the map or visit `/simulations`. The game runs locally. Administrators can optionally use stored World Bank data to select groups. Choose one of twelve countries as the origin. Each day, spend fictional evolution points on local growth, network reach, or a slower world response, or save the points. Advancing a day updates the map, awards points and records new countries reached. The run ends when every game country has been reached with at least 50% average spread, the world response reaches 100, or 45 days pass. The route network and percentages are invented game rules, not a population or disease model.
 
 Each country's spread level increases by 4, plus 3 per local-reach upgrade, a small level bonus and a fixed pseudo-random variation. Linked countries become active after the source reaches level 30; the activation chance rises with travel-network upgrades and falls as the fictional response grows. Each day awards two points plus one for each newly reached country. Response grows with total spread, new arrivals and travel upgrades, and falls with low-profile upgrades. The exact rules are in `frontend/src/app/simulations/world-game.ts`; a fixed draw makes the same choices reproducible. Country links are a hand-built game network, not actual travel or transmission data.
+
+### Travel and interventions
+
+Start the world game, select a country and advance a turn. Turquoise lines show outbound routes from the selection. Amber arrows trace the actual new arrivals in the game that day. Traveler counts are fictional and illustrate movement on open links. Their magnitude does not set the arrival probability.
+
+**Close borders** blocks incoming and outgoing routes. **Health response** halves local growth, rounded up. Both controls persist by country for the current game. **Compare scenarios** projects the next 3, 7 or 14 days with and without the selected measures, saving points on each turn. The table shows each run’s last day, which may be earlier if that game ends. Neither projection changes the live game.
+
+Administrators can open **Quantum · country groups** and submit an eight-country Max-Cut job. The existing worker uses shared years from 2015–2024. The player can apply either local QAOA simulator group to replace the current health response selection. The grouping is an educational example based on life expectancy. It does not estimate intervention effectiveness.
 
 ### Forest fire in Lleida
 
@@ -104,7 +112,15 @@ Improve accessibility and small-screen layouts across the maps and data panels.
 
 The vector atlas opens at `/`. The previous `/preview` link still works. Visit `/classic` for the Leaflet map. Use the wheel, pinch, double-click or the zoom buttons to magnify the map. Drag to pan. With the map focused, use the arrow keys to pan, + and − to zoom and Home to reset.
 
-The atlas fills the viewport. Drag any window by its grip, or focus the grip and use the arrow keys. Shift moves it in larger steps. **Manage windows** on the right restores individual windows, hides them all or resets the layout. Positions and visibility are saved in the current browser. The layer selector switches datasets. Search, select a country or open a marker to read records without leaving the map.
+The atlas fills the viewport. Drag any window by its grip, or focus the grip and use the arrow keys. Shift moves it in larger steps. **Manage windows** on the right restores individual windows, hides them all or resets the layout. Use the corner grip to resize windows and the minus button to minimize them. Search and timeline resize horizontally. Choose one of three numbered layouts under **Manage windows**. Each saves positions, sizes and visibility for the signed-in account on this browser. The layer selector switches datasets. Search, select a country or open a marker to read records without leaving the map.
+
+Open the **GlobalPulse** menu for these tools.
+
+- **Presentation** hides map controls and requests full screen when available. Press Escape to return. The replay speed button cycles through 0.5×, 1×, 2× and 4×. Each step represents a publication timestamp, so playback intervals do not represent elapsed calendar time.
+- **Global search** is available with Cmd+K or Ctrl+K on signed-in pages. Search pages, countries, notices and events.
+- **Compare countries** overlays World Bank life expectancy histories and lists annual values. Gaps indicate missing data.
+- **Alerts** watches new records for a layer and optional location. The visible atlas checks feeds every minute. A badge on the menu shows unread matches. Rules and read state stay on this browser for this account.
+- **Export report** uses the current filters and selected location. Download a CSV or choose Save as PDF in the browser print dialog.
 
 Dashed rings group nearby locations at the current zoom. Their numbers count records across the group. Select a group to zoom in or a single marker to read the underlying records. The timeline filters by publication date. Optional arcs link notices to their publishers and do not represent transmission.
 
