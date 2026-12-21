@@ -9,6 +9,12 @@ The app includes a live map and a separate simulation workspace.
 
 The simulator is for education and exploration. Its outputs are hypothetical, depend on simplified assumptions, and are not forecasts or medical advice.
 
+## Infrastructure
+
+[![GlobalPulse services, Docker networks, data sources and persistence](docs/infrastructure.svg)](docs/infrastructure.pdf)
+
+[Print the diagram (PDF)](docs/infrastructure.pdf) · [High-resolution image (PNG)](docs/infrastructure.png) · [Editable diagram (Excalidraw)](docs/infrastructure.excalidraw) · [Vector image (SVG)](docs/infrastructure.svg) · [Service details](docs/platform.md)
+
 ## Data sources
 
 - The classic map at `/classic` uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/) through Leaflet. `frontend/public/world-land.svg` is a local fallback generated from [Natural Earth 1:110m land data](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), so geography remains visible if tiles fail to load. Review the tile usage policy before production deployment.
