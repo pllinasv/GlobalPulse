@@ -30,6 +30,8 @@ No key is used for these read-only feeds. The intervals below are local polling 
 | cdc, travel | six hours | CDC RSS titles, identifiers, links and publication dates. [Travel notices](https://wwwnc.cdc.gov/travel/page/rss) |
 | news | five minutes | Links and headline metadata from [GDELT](https://gdeltproject.org/data.html). Publishers retain rights in articles. |
 | disasters | 15 minutes | Alerts, dates and coordinates from the Global Disaster Awareness and Coordination System, GDACS. [Terms](https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf) |
+| weather | 15 minutes | [Open-Meteo current conditions](https://open-meteo.com/en/docs) for Lleida. The free endpoint is for [non-commercial use](https://open-meteo.com/en/terms). |
+| firms | one hour | [NASA LANCE FIRMS](https://firms.modaps.eosdis.nasa.gov/content/active_fire/) global Terra and Aqua MODIS Collection 6.1 24-hour CSV. Only selected detections are retained. |
 | earthquakes | one minute | Significant earthquakes from the [USGS GeoJSON feed](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) |
 
 ### Provider usage check (20 December 2026)

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  applyConditions,
   demos,
   defaults,
   simulate,
@@ -9,6 +10,7 @@ import {
   type Mode,
   type Settings,
 } from "./model";
+import Weather from "./Weather";
 import Trends from "./Trends";
 import Island from "./Island";
 import "./sim.css";
@@ -47,6 +49,16 @@ export default function Scenario({ mode }: { mode: Mode }) {
       setSaved(
         list
           .slice(0, 4)
+          .map((run) => {
+            const old = run?.settings;
+            if (fire && old && Object.hasOwn(old, "Eastward wind")) {
+              return { ...run, settings: {
+                Dryness: old.Dryness, "Wind strength": old["Eastward wind"], "Wind from": 270,
+                "Uphill slope": old["Uphill slope"], Suppression: old.Suppression,
+              }};
+            }
+            return run;
+          })
           .filter(
             (run) =>
               run?.settings &&
@@ -58,7 +70,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
                   Number.isInteger(run.settings[k]) &&
                   (k === "Recovery time"
                     ? run.settings[k] >= 1 && run.settings[k] <= 12
-                    : run.settings[k] >= 0 && run.settings[k] <= 100),
+                    : run.settings[k] >= 0 && run.settings[k] <= (k === "Wind from" ? 359 : 100)),
               ) &&
               Number.isInteger(run.turn) &&
               run.turn >= 0 &&
@@ -151,6 +163,12 @@ export default function Scenario({ mode }: { mode: Mode }) {
           Save scenario
         </button>
       </div>
+      {fire && <Weather onApply={(conditions) => {
+        seek(0);
+        restore(null);
+        setDemo("");
+        setSettings(applyConditions(settings, conditions));
+      }} />}
       <div className="demo-controls">
         <label>
           Preset demonstration
@@ -287,19 +305,20 @@ export default function Scenario({ mode }: { mode: Mode }) {
           <p>Changing a setting restarts the timeline.</p>
           {Object.entries(settings).map(([name, value]) => {
             const days = name === "Recovery time";
+            const bearing = name === "Wind from";
             return (
               <label key={name}>
                 {name}
                 <output>
                   {value}
-                  {days ? " days" : "%"}
+                  {days ? " days" : bearing ? "°" : "%"}
                 </output>
                 <input
                   aria-label={name}
                   type="range"
                   min={days ? 1 : 0}
-                  max={days ? 12 : 100}
-                  step={days ? 1 : 5}
+                  max={days ? 12 : bearing ? 359 : 100}
+                  step={days || bearing || fire ? 1 : 5}
                   value={value}
                   onChange={(e) => {
                     seek(0);
@@ -314,19 +333,18 @@ export default function Scenario({ mode }: { mode: Mode }) {
           <details>
             <summary>How the model works</summary>
             <p>
-              Five cells start active. Each turn, active cells can affect their
+              {fire ? "Four" : "Five"} cells start active. Each turn, active cells can affect their
               eight nearest neighbors. Water blocks spread. The same settings
               repeat the same random draws.
             </p>
             <p>
               {fire
-                ? "Each cell burns for three hours. Dry fuel raises spread, suppression reduces it, wind favors the east and slope favors higher ground (lighter greens). Burned cells stay empty."
+                ? "Each cell burns for three hours. Dry fuel raises spread, suppression reduces it, wind blows from the selected compass bearing (0° north, 90° east) and slope favors higher ground (lighter greens). Burned cells stay empty. Applying weather estimates dryness from humidity, temperature and precipitation. Wind strength reaches 100% at 50 km/h."
                 : "Each land cell represents one person. Transmission increases the chance of infection and contact reduction lowers it. After the recovery period, people stay immune. Houses and trees are decorative."}
             </p>
             <p>
               Runs stop after {limit} {unit.toLowerCase()}s or when no active
-              cells remain. These simplified rules omit real geography and
-              external changes.
+              cells remain. Terrain and weather stay fixed throughout a run.
             </p>
           </details>
         </aside>
@@ -362,7 +380,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
                         {col[i]}
                         {settings[name] !== undefined &&
                         name !== "Recovery time"
-                          ? "%"
+                          ? name === "Wind from" ? "°" : "%"
                           : ""}
                       </td>
                     ))}

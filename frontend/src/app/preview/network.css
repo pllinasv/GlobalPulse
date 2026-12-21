@@ -161,3 +161,20 @@
   .explore .feed { position: fixed; inset: 10px 2vw; min-height: 0; width: auto; }
   .sky .clear-map { order: 1; }
 }
+
+.nova .metrics .fire-note { max-width: 240px; line-height: 1.4; white-space: normal; }
+.nova .feed nav { gap: 12px; flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .nova .feed nav { gap: 8px; }
+  .nova .feed nav button { font-size: 11px; }
+}
+@media (max-width: 850px) {
+  .nova .metrics .fire-note {
+    display: block;
+    order: 2;
+    width: 100%;
+    max-width: none;
+    margin: -8px 0 0;
+    text-transform: none;
+  }
+}

@@ -270,11 +270,13 @@ class PlatformTests(unittest.TestCase):
 
         self.store.snapshots.update_one(
             {"_id": "who"},
-            {"$set": {
-                "error": "TimeoutError",
-                "last_error": "TimeoutError",
-                "rows": [{"country": "Spain", "published": "2025-03-01"}],
-            }},
+            {
+                "$set": {
+                    "error": "TimeoutError",
+                    "last_error": "TimeoutError",
+                    "rows": [{"country": "Spain", "published": "2025-03-01"}],
+                }
+            },
         )
         body = self.api.get("/api/analytics/summary" + period).json()
         self.assertEqual(body["incomplete_sources"], ["who"])
@@ -283,3 +285,45 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(body["sources"]["who"]["last_error"], "TimeoutError")
         current = self.api.get("/api/analytics/summary").json()
         self.assertEqual(current["total_records"], 1)
+
+    def ingest_environment(self, source, body):
+        run = {"_id": str(self.store.runs.count_documents({})), "source": source}
+        self.store.runs.insert_one(run)
+        with patch("app.api.environment.read", return_value=body):
+            worker.execute(run)
+
+    def test_weather_failure_keeps_previous_observation(self):
+        path = "/api/weather/lleida"
+        self.assertEqual(self.api.get(path).status_code, 401)
+        self.login()
+        self.assertIsNone(self.api.get(path).json()["current"])
+        body = b'{"current":{"time":"2026-03-01T10:00","temperature_2m":12,"relative_humidity_2m":78,"precipitation":0,"wind_speed_10m":9,"wind_direction_10m":360}}'
+        self.ingest_environment("weather", body)
+        live = self.api.get(path).json()
+        self.assertEqual(live["status"], "live")
+        self.assertEqual(live["current"]["wind_from_deg"], 0)
+        self.ingest_environment("weather", body.replace(b"78", b"101"))
+        stale = self.api.get(path).json()
+        self.assertEqual(stale["status"], "stale")
+        self.assertEqual(stale["current"], live["current"])
+
+    def test_firms_filter_order_and_deduplication(self):
+        path = "/api/hotspots"
+        self.assertEqual(self.api.get(path).status_code, 401)
+        self.login()
+        header = b"latitude,longitude,acq_date,acq_time,satellite,confidence,frp\n"
+        row = b"40,-3,2026-03-01,0007,T,80,40.5\n"
+        self.ingest_environment(
+            "firms",
+            header
+            + row
+            + row
+            + b"42,2,2026-03-01,1030,A,79,100\n41,1,2026-03-01,1100,A,90,90\n",
+        )
+        data = self.api.get(path).json()
+        self.assertEqual([x["frp_mw"] for x in data["items"]], [90, 40.5])
+        self.assertEqual(data["items"][1]["published"], "2026-03-01T00:07:00+00:00")
+        self.ingest_environment("firms", b"provider error")
+        self.assertEqual(self.api.get(path).json()["status"], "stale")
+        self.ingest_environment("firms", header)
+        self.assertEqual(self.api.get(path).json()["items"], [])

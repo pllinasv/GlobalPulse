@@ -14,6 +14,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import CountryHistory from "./CountryHistory";
+import { locationName } from "./geography";
 import BrandMark from "../BrandMark";
 import Scenario from "../simulations/Scenario";
 import WorldGame from "../simulations/WorldGame";
@@ -62,12 +63,20 @@ type Events = {
   disasters: Entry[];
   status: Record<string, string>;
 };
-const tabs = ["Outbreaks", "Life expectancy", "Events"];
-const colors = ["#a45b3c", "#607b55", "#b28b42"];
-function useFeed<T>(url: string, retry: number) {
+type Hotspots = {
+  status: string;
+  limit: number;
+  age_seconds: number | null;
+  items: {lat: number; lng: number; published: string; source: string; url: string;
+    satellite: string; confidence: number; frp_mw: number}[];
+};
+const tabs = ["Outbreaks", "Life expectancy", "Events", "Hotspots"];
+const colors = ["#a45b3c", "#607b55", "#b28b42", "#cf512e"];
+function useFeed<T>(url: string, retry: number, enabled = true) {
   const [data, set] = useState<T>();
   const [error, fail] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     const probe = new AbortController();
     let finished = false;
@@ -112,7 +121,7 @@ function useFeed<T>(url: string, retry: number) {
       controller.abort();
       probe.abort();
     };
-  }, [url, retry]);
+  }, [url, retry, enabled]);
   return { data, error };
 }
 function toDate(raw?: string) {
@@ -147,8 +156,15 @@ export default function Preview() {
   const [query, search] = useState("");
   const [region, filter] = useState("");
   const [focus, select] = useState<Point | null>(null);
-  const feed = tab === 2 ? events : health;
+  const fires = useFeed<Hotspots>("/api/hotspots", retry, tab === 3 && !lab);
+  const feed = tab === 3 ? fires : tab === 2 ? events : health;
   const records = useMemo<Entry[]>(() => {
+    if (tab === 3) {
+      return (fires.data?.items ?? []).map((r) => ({
+        ...r, country: locationName(r.lng, r.lat),
+        title: `MODIS ${r.satellite} · ${r.frp_mw} MW · confidence ${r.confidence}/100 · ${r.published.slice(11, 16)} UTC · ${r.lat.toFixed(3)}°, ${r.lng.toFixed(3)}°`,
+      }));
+    }
     const data = health.data;
     if (tab === 2) {
       const e = events.data;
@@ -172,7 +188,7 @@ export default function Preview() {
         source: "World Bank",
       };
     });
-  }, [tab, health.data, events.data]);
+  }, [tab, health.data, events.data, fires.data]);
   const outbreakYears = useMemo(() =>
     Array.from(new Set((health.data?.reports ?? [])
       .map((report) => toDate(report.published).getUTCFullYear())
@@ -266,7 +282,7 @@ export default function Preview() {
         focus.lng === r.lng),
   );
   const unavailable =
-    tab === 2
+    tab === 3 ? fires.data?.status === "unavailable" : tab === 2
       ? Object.values(events.data?.status ?? {}).includes("unavailable")
       : Object.entries(health.data ?? {}).some(
           ([k, v]) =>
@@ -398,7 +414,7 @@ export default function Preview() {
             </div>
             <div className="metrics">
               <h1>
-                {["Outbreak notices", "Life expectancy", "World events"][tab]}
+                {["Outbreak notices", "Life expectancy", "World events", "Thermal hotspots"][tab]}
               </h1>
               <p>
                 {dates.length
@@ -413,18 +429,22 @@ export default function Preview() {
                     "]"
                   : feed.error
                     ? "Feed unavailable"
-                    : "Loading…"}
+                    : unavailable ? "Source unavailable" : feed.data ? "No matching records" : "Loading…"}
               </p>
+              {tab === 3 && fires.data && <p className="fire-note">
+                {fires.data.status === "stale" && <strong>Saved data · {Math.floor((fires.data.age_seconds ?? 0) / 60)} min old. </strong>}
+                Up to {fires.data.limit} by radiative power · confidence ≥80/100. A heat source can produce several detections.
+              </p>}
               <div className="big">
                 <small>
-                  {["Total notices", "Country estimates", "Total events"][tab]}
+                  {["Total notices", "Country estimates", "Total events", "Detections shown"][tab]}
                 </small>
                 <b>
                   {feed.data ? matches.length.toLocaleString("en-US") : "—"}
                 </b>
                 <p>
-                  {points.length} mapped · {sources.length}{" "}
-                  {sources.length === 1 ? "source" : "sources"}
+                  {tab === 3 ? "NASA FIRMS · MODIS · 24 h" : <>{points.length} mapped · {sources.length}{" "}
+                  {sources.length === 1 ? "source" : "sources"}</>}
                 </p>
               </div>
               <small>
@@ -432,7 +452,7 @@ export default function Preview() {
                   ? "Countries"
                   : tab === 0
                     ? "Top countries by notices"
-                    : "Locations by events"}
+                    : tab === 3 ? "Approximate locations" : "Locations by events"}
               </small>
               <div className="country-rank">
                 {top.map(([name, total], i) => {
@@ -476,13 +496,13 @@ export default function Preview() {
                 {dates.length
                   ? index === last
                     ? "All records"
-                    : "Published through"
+                    : tab === 3 ? "Detected through" : "Published through"
                   : "Publication timeline"}{" "}
                 <b>
                   {dates.length
                     ? tab === 1
                       ? new Date(dates[index]).getUTCFullYear()
-                      : formatDate(new Date(dates[index]).toISOString())
+                      : formatDate(new Date(dates[index]).toISOString()) + (tab === 3 ? " " + new Date(dates[index]).toISOString().slice(11,16) + " UTC" : "")
                     : ""}
                 </b>
               </div>
@@ -582,7 +602,7 @@ export default function Preview() {
                   <input
                     aria-label="Search"
                     autoFocus
-                    placeholder="Search countries, topics or sources"
+                    placeholder={tab === 3 ? "Search location or satellite" : "Search countries, topics or sources"}
                     value={query}
                     onChange={(e) => {
                       select(null);
@@ -614,7 +634,7 @@ export default function Preview() {
                       {focus.country}
                       <X size={15} />
                     </button>
-                  ) : tab !== 2 ? (
+                  ) : tab < 2 ? (
                     <label>
                       <select
                         aria-label="Region"
@@ -637,6 +657,7 @@ export default function Preview() {
                     {list.length} {list.length === 1 ? "result" : "results"}
                   </span>
                 </div>
+                {tab === 3 && <small>NASA FIRMS · MODIS 24 h · {fires.data?.status}. Multiple pixels can belong to one fire. Country labels are approximate.</small>}
                 {unavailable && <small>Some sources are unavailable.</small>}
                 <div
                   className="stream"
@@ -652,7 +673,7 @@ export default function Preview() {
                       <button onClick={() => reset(tab)}>Clear filters</button>
                     </p>
                   ) : null}
-                  {focus && list.length > 0 && tab !== 2 && (
+                  {focus && list.length > 0 && tab < 2 && (
                     <CountryHistory
                       key={tab + focus.country}
                       code={tab === 1 ? list[0].code : undefined}

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   simulate,
+  applyConditions,
   defaults,
   demos,
   limit,
@@ -64,4 +65,44 @@ test("the Lleida fire starts in the four cells around Seu Vella", () => {
     [31, 19],
     [32, 19],
   ]);
+});
+
+test("weather updates only dryness and wind, with bounded controls", () => {
+  const weather = {
+    temperature_c: 20,
+    humidity_pct: 55,
+    precipitation_mm: 0.5,
+    wind_kmh: 15,
+    wind_from_deg: 295,
+  };
+  const base = { ...defaults.wildfire, Suppression: 65 };
+  assert.deepEqual(applyConditions(base, weather), {
+    ...base,
+    Dryness: 40,
+    "Wind strength": 30,
+    "Wind from": 295,
+  });
+  const storm = applyConditions(base, {
+    ...weather,
+    precipitation_mm: 10,
+    wind_kmh: 85,
+    wind_from_deg: 359.9,
+  });
+  assert.equal(storm.Dryness, 0);
+  assert.equal(storm["Wind strength"], 100);
+  assert.equal(storm["Wind from"], 0);
+});
+
+test("reversing wind changes the direction of fire spread", () => {
+  const meanX = (bearing) => {
+    const { cells } = simulate("wildfire", {
+      ...defaults.wildfire,
+      "Wind strength": 100,
+      "Wind from": bearing,
+    })[5];
+    const affected = terrain.filter((_, i) => cells[i] !== 0);
+    return affected.reduce((sum, tile) => sum + tile.x, 0) / affected.length;
+  };
+  assert.ok(meanX(270) > 31.5);
+  assert.ok(meanX(90) < 31.5);
 });
