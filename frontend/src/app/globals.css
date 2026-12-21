@@ -127,3 +127,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .sim-link + .about-button { margin-left:0 }
 @media(max-width:760px){.masthead{gap:8px}.sim-link{padding:9px;font-size:12px}.masthead .identity{gap:5px}}
 @media(max-width:390px){.masthead .identity-pulse{display:none}.masthead{padding:0 8px}}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portal, .lab, .observatory, .nova, .atlas-dialog[open] { animation: enter-view .2s ease-out; }
+  @keyframes enter-view { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-game :is(.world-spread-arrow, .migration-route) { animation: none; }
+}

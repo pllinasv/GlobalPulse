@@ -520,3 +520,11 @@
     gap: 2px;
   }
 }
+
+.nova .tools .popover {max-height: min(60dvh, 360px);overflow:auto;}
+.nova .panel-bar { flex-shrink:0; }
+.nova .panel:is(.panel-rank,.panel-total) { container-type:inline-size }
+@container (max-width:225px) {
+  .nova .summary strong {font-size:28px}
+  .nova .ranking .meter {display:none}
+}

@@ -196,7 +196,9 @@ function Clock() {
 }
 
 export default function Preview() {
-  const storage = layoutKey(useAccount().id);
+  const accountKey = layoutKey(useAccount().id);
+  const [slot, switchSlot] = useState("1");
+  const storage = accountKey + "layout-" + slot + ":";
   const [present, presenting] = useState(false);
   const [speed, pace] = useState(1);
   function endShow() {
@@ -208,13 +210,18 @@ export default function Preview() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
+      const saved = localStorage.getItem(accountKey + "slot");
+      if (saved && saved !== slot && ["1", "2", "3"].includes(saved)) {
+        switchSlot(saved);
+        return;
+      }
       const ids = JSON.parse(localStorage.getItem(storage + "hidden") || "[]");
       if (Array.isArray(ids)) hide(widgetIds.filter((id) => ids.includes(id)));
     } catch {
       /* Start with all windows. */
     }
     setReady(true);
-  }, [storage]);
+  }, [storage, accountKey, slot]);
   useEffect(() => {
     if (ready) {
       try {
@@ -259,6 +266,7 @@ export default function Preview() {
   function panel(id: Widget) {
     return {
       id,
+      prefix: storage,
       front: order.indexOf(id) + 2,
       raise: () => raise(id),
       onClose: () => toggle(id),
@@ -294,7 +302,7 @@ export default function Preview() {
   function save(next: Watch[]) {
     watch(next);
     try {
-      localStorage.setItem(storage + "alerts", JSON.stringify(next));
+      localStorage.setItem(accountKey + "alerts", JSON.stringify(next));
       failSave(false);
     } catch {
       failSave(true);
@@ -302,7 +310,9 @@ export default function Preview() {
   }
   useEffect(() => {
     try {
-      const data = JSON.parse(localStorage.getItem(storage + "alerts") || "[]");
+      const data = JSON.parse(
+        localStorage.getItem(accountKey + "alerts") || "[]",
+      );
       if (Array.isArray(data))
         watch(
           data.filter(
@@ -326,7 +336,7 @@ export default function Preview() {
       if (!document.hidden) refresh((n) => n + 1);
     }, 60000);
     return () => clearInterval(timer);
-  }, [storage, raise]);
+  }, [accountKey, raise]);
   const fires = useFeed<Hotspots>(
     "/api/hotspots",
     retry,
@@ -412,7 +422,7 @@ export default function Preview() {
   const [step, seek] = useState<number | null>(null);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         if (present) {
           presenting(false);
           return;
@@ -505,7 +515,12 @@ export default function Preview() {
     (p: Point | null) => {
       select(p);
       open(!!p);
-      if (p) raise("feed");
+      if (p) {
+        document
+          .querySelector<HTMLButtonElement>(".panel-feed[data-mini=true] .fold")
+          ?.click();
+        raise("feed");
+      }
       play(false);
     },
     [raise],
@@ -732,6 +747,10 @@ export default function Preview() {
                 flushSync(() =>
                   hide((old) => old.filter((id) => id !== "search")),
                 );
+              const restore = searchField.current
+                ?.closest(".panel[data-mini=true]")
+                ?.querySelector<HTMLButtonElement>(".fold");
+              if (restore) flushSync(() => restore.click());
               raise("search");
               searchField.current?.focus();
             }}
@@ -778,6 +797,27 @@ export default function Preview() {
           )}
           {menu === "panels" && (
             <div className="popover">
+              <label>
+                Layout
+                <select
+                  aria-label="Window layout"
+                  value={slot}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    try {
+                      localStorage.setItem(accountKey + "slot", next);
+                    } catch {}
+                    setReady(false);
+                    hide([]);
+                    switchSlot(next);
+                    choose(null);
+                  }}
+                >
+                  {["1", "2", "3"].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
               {widgetIds.map((id) => {
                 const Icon = icons[id];
                 return (
@@ -811,7 +851,7 @@ export default function Preview() {
           )}
         </div>
 
-        <div key={layout} className="windows">
+        <div key={slot + "-" + layout} className="windows">
           {!hidden.includes("search") && (
             <Panel {...panel("search")} title="Search">
               <div className="query">
@@ -1026,6 +1066,7 @@ export default function Preview() {
           )}
           {drawer && (
             <Panel
+              prefix={storage}
               id="feed"
               title={focus?.country || "Activity feed"}
               front={order.indexOf("feed") + 2}

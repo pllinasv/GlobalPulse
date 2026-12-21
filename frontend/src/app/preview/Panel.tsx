@@ -8,12 +8,11 @@ import {
   type ReactNode,
 } from "react";
 
-import { useAccount } from "../Session";
-
 export function layoutKey(user: string) {
   return "globalpulse:atlas:" + user + ":";
 }
 type Props = {
+  prefix: string;
   id: string;
   title: string;
   children: ReactNode;
@@ -22,7 +21,15 @@ type Props = {
   raise: () => void;
 };
 
-export function Panel({ id, title, children, onClose, front, raise }: Props) {
+export function Panel({
+  prefix,
+  id,
+  title,
+  children,
+  onClose,
+  front,
+  raise,
+}: Props) {
   const box = useRef<HTMLElement>(null);
   const drag = useRef<{
     id: number;
@@ -30,7 +37,7 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
     y: number;
     moved: boolean;
   } | null>(null);
-  const storage = layoutKey(useAccount().id) + id;
+  const storage = prefix + id;
   const [mini, collapse] = useState(false);
   const [size, resize] = useState<number[]>([]);
   const horizontal = id === "search" || id === "time";
@@ -62,9 +69,11 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
         dims.every(Number.isFinite)
       )
         resize(dims);
-      collapse(localStorage.getItem(storage + ":mini") === "true");
+      collapse(
+        id !== "feed" && localStorage.getItem(storage + ":mini") === "true",
+      );
     } catch {}
-  }, [storage]);
+  }, [storage, id]);
 
   const move = useCallback(
     (x: number, y: number, save: boolean) => {
