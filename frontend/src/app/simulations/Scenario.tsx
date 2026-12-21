@@ -80,7 +80,7 @@ export default function Scenario({ mode }: { mode: Mode }) {
     } catch {
       setError("Saved runs could not be read. Check browser storage.");
     }
-  }, [key, mode]);
+  }, [key, mode, fire]);
   useEffect(() => {
     if (!playing || done) return;
     const timer = setTimeout(() => {
