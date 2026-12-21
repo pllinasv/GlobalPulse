@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { coast, grid, height, project, shape, width } from "../preview/geography";
-import { advance, cost, newGame, places, type Choice, type Game } from "./world-game";
+import {Interventions} from "./Interventions";
+import { noMeasures, advance, cost, newGame, places, type Choice, type Game } from "./world-game";
 import "./world-game.css";
 
 const decisions: { id: Choice; title: string; description: string }[] = [
@@ -18,12 +19,8 @@ export default function WorldGame() {
   const [game, setGame] = useState<Game | null>(null);
   const [selected, setSelected] = useState("ESP");
   const [choice, setChoice] = useState<Choice>("routes");
-  const [arrivals, setArrivals] = useState<string[]>([]);
-  useEffect(() => {
-    if (!arrivals.length) return;
-    const timer = setTimeout(() => setArrivals([]), 1800);
-    return () => clearTimeout(timer);
-  }, [arrivals]);
+  const [policy,setPolicy]=useState(noMeasures)
+  const [movement,showMovement]=useState(true)
   const focus = places.find((place) => place.id === selected)!;
   const reached = game ? Object.values(game.spread).filter(Boolean).length : 0;
   const level = game?.spread[selected] ?? 0;
@@ -37,14 +34,12 @@ export default function WorldGame() {
 
   function next() {
     if (!game || !able) return;
-    const updated = advance(game, choice);
-    const newlyReached = places.filter((place) => !game.spread[place.id] && updated.spread[place.id]).map((place) => place.id);
-    setArrivals(newlyReached);
-    setGame(updated);
+    setGame(advance(game,choice,policy))
   }
 
   function reset() {
     setGame(null);
+    setPolicy(noMeasures);
     setSelected(origin);
     setChoice("routes");
   }
@@ -73,19 +68,6 @@ export default function WorldGame() {
           <svg className="world-game-map" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="World map showing fictional outbreak spread by country">
             <path d={grid} className="world-map-grid" />
                 <defs><marker id="outbreak-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="var(--amber)" /></marker></defs>
-                {game && places.flatMap((place) => {
-                  if (!game.spread[place.id]) return [];
-                  const from = project([place.lng, place.lat]);
-                  return place.links.flatMap((target) => {
-                    if (!arrivals.includes(target)) return [];
-                    const destination = places.find((candidate) => candidate.id === target)!;
-                    const to = project([destination.lng, destination.lat]);
-                    if (!from || !to) return [];
-                    const midX = (from[0] + to[0]) / 2;
-                    const midY = (from[1] + to[1]) / 2 - 22;
-                    return <path key={`${place.id}-${target}`} className="world-spread-arrow" d={`M ${from[0]} ${from[1]} Q ${midX} ${midY} ${to[0]} ${to[1]}`} markerEnd="url(#outbreak-arrow)"><title>{place.name} to {destination.name}</title></path>;
-                  });
-                })}
                 {shape.map(({ name, d }) => {
               const place = byMapName.get(name);
               const value = place ? (game?.spread[place.id] ?? 0) : 0;
@@ -102,6 +84,14 @@ export default function WorldGame() {
               ><title>{place ? `${place.name} · ${value}% spread` : name}</title></path>;
             })}
             <path d={coast} className="world-map-coast" />
+            {game?.flows.map(flow=>{
+              if(!flow.arrival&&(!movement||flow.from!==selected))return null
+              const origin=places.find(p=>p.id===flow.from)!
+              const target=places.find(p=>p.id===flow.to)!
+              const a=project([origin.lng,origin.lat]),b=project([target.lng,target.lat])
+              if(!a||!b)return null
+              return <path key={game.day+flow.from+flow.to} className={flow.arrival?"world-spread-arrow":"migration-route"} d={`M${a} Q${(a[0]+b[0])/2},${(a[1]+b[1])/2-34} ${b}`} markerEnd={flow.arrival?"url(#outbreak-arrow)":undefined}><title>{origin.name} → {target.name} · {flow.travelers} travelers</title></path>
+            })}
             {places.map((place) => {
               const point = project([place.lng, place.lat]);
               return point && <g key={place.id} className="world-map-marker" transform={`translate(${point[0]} ${point[1]})`} onClick={() => { setSelected(place.id); if (!game) setOrigin(place.id); }}>
@@ -110,6 +100,11 @@ export default function WorldGame() {
               </g>;
             })}
           </svg>
+          {game&&<div className="world-map-bottom">
+          <button aria-pressed={movement} onClick={()=>showMovement(!movement)}>Migration routes</button>
+          <span>{focus.name} · {game.flows.filter(f=>f.from===selected).reduce((n,f)=>n+f.travelers,0)} departures · {game.flows.filter(f=>f.to===selected).reduce((n,f)=>n+f.travelers,0)} arrivals</span>
+          <span>Amber arrows show new spread this turn</span></div>}
+          {game&&<Interventions game={game} selected={selected} policy={policy} change={setPolicy}/>}
           <div className="world-map-bottom"><span><i className="world-dot dormant" /> Not reached</span><span><i className="world-dot reached" /> Reached</span><span>Click a highlighted country to inspect it</span></div>
         </div>
 

@@ -14,7 +14,11 @@ export const places = [
 ] as const;
 
 export type Choice = "local" | "routes" | "quiet" | "save";
+export type Policy={closed:string[];care:string[]}
+export type Flow={from:string;to:string;travelers:number;arrival:boolean}
+export const noMeasures:Policy={closed:[],care:[]}
 export type Game = {
+  flows: Flow[];
   day: number;
   origin: string;
   spread: Record<string, number>;
@@ -42,6 +46,7 @@ export function newGame(origin: string): Game {
   const place = places.find((p) => p.id === origin);
   if (!place) throw new RangeError("Unknown starting country");
   return {
+    flows:[],
     day: 0,
     origin,
     spread: Object.fromEntries(places.map((p) => [p.id, p.id === origin ? 12 : 0])),
@@ -60,7 +65,7 @@ function roll(day: number, from: number, to: number) {
   return value - Math.floor(value);
 }
 
-export function advance(game: Game, choice: Choice): Game {
+export function advance(game: Game, choice: Choice, policy:Policy=noMeasures): Game {
   if (game.status !== "playing") return game;
   const price = cost(game, choice);
   if (price > game.points) throw new RangeError("Not enough points for that choice");
@@ -71,17 +76,23 @@ export function advance(game: Game, choice: Choice): Game {
     quiet: game.quiet + Number(choice === "quiet"),
   };
   const spread = { ...game.spread };
+  const flows:Flow[]=[];
   const arrivals = new Set<string>();
   for (const [index, place] of places.entries()) {
     const level = game.spread[place.id];
-    if (!level) continue;
-    spread[place.id] = Math.min(100, level + 4 + upgrades.local * 3 + Math.floor(level / 20) + Math.floor(roll(day, index, index) * 4));
-    if (level < 30) continue;
-    for (const destination of place.links) {
-      if (game.spread[destination] || arrivals.has(destination)) continue;
-      const target = places.findIndex((p) => p.id === destination);
-      const chance = Math.min(0.8, 0.04 + level / 280 + upgrades.routes * 0.08 - game.response / 500);
-      if (roll(day, index, target) < chance) arrivals.add(destination);
+    if(level){
+      const gain=4+upgrades.local*3+Math.floor(level/20)+Math.floor(roll(day,index,index)*4)
+      spread[place.id]=Math.min(100,level+(policy.care.includes(place.id)?Math.ceil(gain/2):gain))
+    }
+    if(policy.closed.includes(place.id))continue
+    for(const destination of place.links){
+      if(policy.closed.includes(destination))continue
+      const target=places.findIndex(p=>p.id===destination)
+      const travelers=10+Math.floor(roll(day+90,index,target)*90)
+      const chance=Math.min(0.8,0.04+level/280+upgrades.routes*0.08-game.response/500)
+      const arrival=level>=30&&!game.spread[destination]&&!arrivals.has(destination)&&roll(day,index,target)<chance
+      flows.push({from:place.id,to:destination,travelers,arrival})
+      if(arrival)arrivals.add(destination)
     }
   }
   for (const destination of arrivals) spread[destination] = 5;
@@ -99,6 +110,7 @@ export function advance(game: Game, choice: Choice): Game {
   return {
     ...game,
     ...upgrades,
+    flows,
     day,
     spread,
     points: game.points - price + 2 + arrivals.size,
@@ -106,4 +118,15 @@ export function advance(game: Game, choice: Choice): Game {
     status,
     log: [...entries.reverse(), ...game.log].slice(0, 7),
   };
+}
+
+export function forecast(game:Game, policy:Policy, days:number){
+ let state=game
+ const points=[]
+ for(let i=0;i<days&&state.status==="playing";i++){
+   state=advance(state,"save",policy)
+   const values=Object.values(state.spread)
+   points.push({day:state.day,reached:values.filter(Boolean).length,average:Math.round(values.reduce((a,b)=>a+b,0)/values.length),travelers:state.flows.reduce((n,f)=>n+f.travelers,0)})
+ }
+ return points
 }
