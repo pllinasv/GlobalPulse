@@ -1,0 +1,440 @@
+% Compile with Tectonic or pdfLaTeX (two passes).
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=22mm,top=23mm,bottom=22mm,headheight=15pt]{geometry}
+\usepackage{graphicx,booktabs,tabularx,amsmath,tikz,fancyhdr,listings}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{ink}{HTML}{182F2A}
+\definecolor{leaf}{HTML}{216150}
+\definecolor{warm}{HTML}{A64325}
+\definecolor{mist}{HTML}{EFF4EF}
+\definecolor{muted}{HTML}{50605D}
+\usepackage[colorlinks=true,urlcolor=leaf,linkcolor=leaf,pdftitle={GlobalPulse | Distributed web services},pdfauthor={Aleix Rosinach and Pol Llinàs}]{hyperref}
+\renewcommand{\familydefault}{\sfdefault}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\bfseries\color{leaf}GlobalPulse}
+\fancyhead[R]{\small\color{muted}University of Lleida \enspace / \enspace Distributed Computing}
+\fancyfoot[L]{\footnotesize\color{muted}PROJECT 2 \enspace / \enspace WEB SERVICES \enspace / \enspace 2026--27}
+\fancyfoot[R]{\bfseries\color{warm}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\newcommand{\chapterpage}[3]{\clearpage\pdfbookmark[1]{#2}{pg#1}{\color{warm}\bfseries\small #1\quad /\quad #3}\par\vspace{2pt}{\color{ink}\fontsize{23}{26}\selectfont\bfseries #2\par}\vspace{4pt}}
+\newcommand{\sub}[1]{\par\vspace{5pt}{\large\color{leaf}\bfseries #1\par}\nopagebreak}
+\newcommand{\note}[1]{\par\begingroup\setlength\fboxsep{9pt}\colorbox{mist}{\parbox{\dimexpr\linewidth-18pt\relax}{\small\color{ink}#1}}\par\endgroup}
+\newcommand{\fig}[2]{\par{\centering\includegraphics[width=.81\linewidth]{figures/#1.png}\par}{\footnotesize\color{muted}#2\par}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,backgroundcolor=\color{mist},frame=none,xleftmargin=5pt,xrightmargin=5pt,framesep=4pt,aboveskip=6pt,belowskip=5pt}
+\begin{document}
+\color{ink}
+\thispagestyle{empty}
+{\bfseries\color{leaf}UNIVERSITY OF LLEIDA\hfill 21 DECEMBER 2026}\par
+{\small Computer Science Degree \enspace / \enspace Distributed Computing \enspace / \enspace 2026--27}
+\vspace{12mm}
+
+{\fontsize{46}{50}\selectfont\bfseries GlobalPulse\par}
+{\LARGE Distributed web services for a global health atlas\par}
+\vspace{4mm}
+{\large Aleix Rosinach \quad / \quad Pol Llinàs\hfill\color{warm} Project 2}\par
+\vspace{4mm}
+\includegraphics[width=\linewidth]{figures/atlas.png}
+\sub{Abstract}
+GlobalPulse combines ten public data feeds in an interactive atlas. Registered users can explore outbreak notices, life expectancy, natural hazards and satellite heat detections. Administrators can start ingestion runs, watch their progress and inspect the underlying records. Two educational simulations let users explore hypothetical scenarios.
+
+A separate gRPC service updates snapshots in a replicated MongoDB database. When ingestion stopped, the API continued serving all 87 stored notices. Under a load of 30 concurrent users, a ten-second cache reduced the 95th percentile of summary latency from 62.64 to 36.83 ms. At ten users, latency increased. In a separate experiment, a simulated quantum circuit matched the exact maximum cut for a graph of six countries.
+\vfill
+{\small\href{https://github.com/pllinasv/GlobalPulse}{github.com/pllinasv/GlobalPulse}\hfill Application revision \href{https://github.com/pllinasv/GlobalPulse/tree/eca10dd}{\code{eca10dd}}}
+
+\chapterpage{01}{Architecture and design decisions}{SYSTEM DESIGN}
+A user opening the atlas should not have to wait for the World Health Organization to respond. The API therefore reads the most recent successful download while an independent worker refreshes each source. A failed download changes the source status and leaves the previous data available.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw=leaf,rounded corners=3pt,fill=mist,align=center,minimum height=1.12cm,text width=3.45cm,font=\small},link/.style={-{Stealth[length=2mm]},thick,draw=leaf},lbl/.style={font=\scriptsize,fill=white,inner sep=2pt,text=muted}]
+\node[box] (ui) at (0,0) {Browser\\Next.js};
+\node[box,fill=leaf,text=white] (api) at (5.6,0) {FastAPI\\REST and JWT sessions};
+\node[box] (etl) at (11.2,0) {Python ingestion\\Scheduler and ETL};
+\node[box] (ibm) at (0,-2.5) {IBM Quantum\\Optional};
+\node[box] (q) at (0,-5) {Qiskit worker\\Job queue};
+\node[box,fill=leaf,text=white] (db) at (5.6,-5) {MongoDB\\Primary, two replicas};
+\node[box] (ext) at (11.2,-2.5) {Public providers\\JSON, RSS and CSV};
+\draw[link] (ui)--node[lbl]{HTTP} (api);
+\draw[link] (api)--node[lbl]{gRPC} (etl);
+\draw[link] (etl)--node[lbl]{HTTPS} (ext);
+\draw[link] (api)--node[lbl]{Queries, sessions and jobs} (db);
+\draw[link] (q)--node[lbl]{Read/write} (db);
+\draw[link,dashed] (q)--node[lbl]{Final sample} (ibm);
+\draw[link] (etl.south west) -- (8.35,-1.45) -- (8.35,-5) -- (db.east);
+\node[lbl,rotate=90] at (8.35,-3.15) {Snapshots and run history};
+\end{tikzpicture}
+\end{center}
+{\footnotesize\color{muted}Figure 1. Arrows identify the caller. The ingestion service streams progress back to FastAPI over gRPC. FastAPI relays it to the browser using server-sent events (SSE).}
+\sub{Alternatives and trade-offs}
+\begin{tabularx}{\linewidth}{@{}L{3.4cm}YY@{}}
+\toprule
+\textbf{Choice} & \textbf{Benefit} & \textbf{Alternative and cost}\\\midrule
+Per-source snapshots & Each atomic replacement keeps partial downloads out of the atlas. & Direct provider calls on each GET could improve freshness but would make latency depend on the slowest provider.\\
+Replicated MongoDB & Each document retains selected original fields and normalized rows. & The YSQL prototype in PR 10 offered relational joins. The current version joins in Python and requires a separate migration for old accounts.\\
+REST and gRPC & Browsers use HTTP. A typed internal contract supports progress streaming. & A single process would simplify deployment. Section 10 measures the extra hop.\\
+MongoDB job queue & A job can survive an API restart without another broker. & A dedicated broker could simplify scaling. The current setup assumes one quantum worker.\\
+\bottomrule
+\end{tabularx}
+\note{\textbf{Availability boundary.} Three voting members acknowledge writes by majority. An election may briefly interrupt requests. All three containers share a host, so the system remains vulnerable to loss of that machine.}
+
+\chapterpage{02}{Public data sources and limits}{MODULE A}
+Ten feeds provide complementary views of the same locations. None of the selected public endpoints requires an API key. The intervals below are local polling decisions. Provider names link to the documentation or terms used to assess reuse.
+\par\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{2.8cm}L{1.7cm}YY@{}}
+\toprule\textbf{Provider} & \textbf{Interval} & \textbf{Purpose and selection} & \textbf{Limits and retention}\\\midrule
+\href{https://data.worldbank.org/summary-terms-of-use}{World Bank} & Daily & Two requests retrieve country metadata and life expectancy at birth, \code{SP.DYN.LE00.IN}. & Reasonable volumes. Retain up to ten years per country with attribution. Check third-party exceptions.\\
+\href{https://www.who.int/about/policies/copyright-notice}{WHO Disease Outbreak News} & 6 hours & International reference for outbreak notices. Title matching assigns countries. & Research extracts with acknowledgement. Store title, date, URL and identifier. Exclude article bodies.\\
+\href{https://www.cdc.gov/other/agencymaterials.html}{CDC outbreaks and travel} & 6 hours & Two RSS feeds distinguish US outbreak coverage from travel destinations. & Retain metadata and links. Third-party terms and geographic bias limit reuse and interpretation.\\
+\href{https://gdeltproject.org/data.html}{GDELT DOC} & 5 min & Media coverage gives context to the event map. & Up to 50 articles per query. Retain headlines and publisher links. Back off on HTTP 429.\\
+\href{https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf}{GDACS} & 15 min & Disaster coordinates and dates support temporal matching. & Seven-day query window. Credit the Global Disaster Alert and Coordination System and link to alerts.\\
+\href{https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php}{USGS} & 1 min & Significant earthquakes from the past day in GeoJSON. & Match feed cadence. Keep magnitude, location, time and URL with attribution.\\
+\href{https://open-meteo.com/en/terms}{Open-Meteo} & 15 min & Modeled conditions in Lleida initialize a fire scenario. & Non-commercial use with credit. The scheduled 96 calls per day fall below 10,000 per day, 5,000 per hour and 600 per minute.\\
+\href{https://firms.modaps.eosdis.nasa.gov/content/active_fire/}{NASA LANCE FIRMS} & 1 hour & Global 24-hour MODIS CSV from the Terra and Aqua satellites. & Retain up to 500 selected records with attribution. The public file avoids a separate area API key.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\sub{Controlling upstream demand}
+Where no numerical quota was identified for the chosen endpoint, the worker enforces a local schedule. Five threads share the work. Each source allows one active run and a minimum interval of 30 seconds between starts. Manual runs and retries can increase demand. The retained metadata supports course demonstrations. Wider redistribution would require a new review of the linked terms.
+\note{\textbf{Selection bias.} WHO notices without a recognizable country may disappear from country views. CDC coverage favors US reporting. A high count can reflect reporting practices as well as events.}
+
+\chapterpage{03}{From a download to an indicator}{DATA MODEL}
+\sub{A run from start to finish}
+Every five seconds the scheduler checks which feeds are due. It fetches the country catalogue before WHO, both CDC feeds and the World Bank indicator. Independent sources can run concurrently. A manual request enters the same worker pool and receives a run identifier before the download completes.
+
+Each adapter extracts permitted fields, validates values and normalizes dates and coordinates. Country and year identify an annual indicator. Source, country code and URL or identifier distinguish notices. Deduplication retains the most recent version. One observed catalogue run read 296 records and kept 211 usable countries.
+\sub{MongoDB collections}
+\begin{tabularx}{\linewidth}{@{}L{3.4cm}Y@{}}
+\toprule\textbf{Collection} & \textbf{Contents and guarantees}\\\midrule
+\code{snapshots} & One document per source with selected raw fields, normalized rows, last success, error and run identifier. An atomic update replaces the previous snapshot.\\
+\code{runs} & State, start, end, error and fetched and stored counts. A unique index covers source and request key. Another index supports history by start time.\\
+\code{users}, \code{sessions} & Unique email, profile, password hash, role, version and active flag. Refresh sessions have an identifier, owner and expiry.\\
+\code{usage} & Time, route, method, user, HTTP status and duration. A TTL index expires entries after 30 days.\\
+\code{jobs}, \code{quota} & Quantum inputs and results, state, timestamps, remote identifier and persistent submission count.\\
+\bottomrule
+\end{tabularx}
+\sub{What the dashboard measures}
+Let $R$ be the set of valid, filtered notice records and $c(r)$ the country assigned to record $r$. The dashboard reports $N=|R|$ records and $L=|\{c(r):r\in R\}|$ distinct locations. A publication associated with two countries can contribute two records. The annual chart groups publications by UTC year and combines the two CDC channels. Invalid dates are counted separately and excluded from the time series.
+
+For a region $g$, let $C_g$ contain countries with an available observation and $t_i$ denote country $i$'s latest valid year in the selected interval. Mean life expectancy is
+\[
+  \bar x_g=\frac{1}{|C_g|}\sum_{i\in C_g} x_{i,t_i}.
+\]
+The response reports the sample size and returns a null mean for an empty sample. Countries have equal weight and their observation years may differ. This limits comparisons with a population-weighted estimate for one year.
+\note{\textbf{Coverage.} Each successful upload replaces an older snapshot. Run history preserves operational records but cannot reconstruct every past publication. Historical queries therefore flag the requested period as incomplete even when all providers are healthy.}
+
+\chapterpage{04}{HTTP contract and access control}{MODULE B}
+Routes use the \code{/api} prefix. Next.js serves browser requests through the same origin. The interactive OpenAPI specification is available at \href{http://127.0.0.1:8000/docs}{127.0.0.1:8000/docs}. The service also exposes \code{/health} without a prefix.
+\sub{Identity, users and atlas data}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}L{6.5cm}Y@{}}
+\toprule\textbf{Method} & \textbf{Path} & \textbf{Access and result}\\\midrule
+GET & \code{/health} & Public. Database, ingestion and provider status.\\
+POST & \code{/auth/register}, \code{/auth/login} & Registration (201) and sign-in (200). Creating an administrator requires that role.\\
+POST & \code{/auth/refresh}, \code{/auth/logout} & Requires a refresh token. Rotate or revoke the session.\\
+GET & \code{/auth/me} & Signed-in account profile.\\
+GET & \code{/users} & Administrator. Pagination and role filtering.\\
+GET, PUT, DELETE & \texttt{/users/\{id\}} & Owner or administrator. Read, edit and soft-delete.\\
+PUT & \texttt{/users/\{id\}/role} & Administrator. Change a role.\\
+GET & \code{/reports}, \texttt{/reports/\{code\}/history} & Notices, countries and historical estimates by three-letter code.\\
+GET & \code{/events}, \code{/hotspots}, \code{/weather/lleida} & Events, thermal detections and weather for signed-in accounts.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\sub{Session lifecycle}
+Registration validates the email and a password of 10 to 128 characters. Passwords are stored as salted Argon2 hashes. Login produces the same 401 for a missing account and an incorrect password. The API signs two JWTs with HS256. Access lasts 15 minutes and refresh lasts seven days.
+
+The API checks issuer, expiry, token kind, version and account status. Browsers receive \code{HttpOnly} cookies with \code{SameSite=Strict}. API clients can send an access token in the Authorization header. Refresh consumes the stored session identifier before issuing a replacement. A password or role change invalidates the previous account version. Logout revokes refresh and clears the cookies.
+\sub{Sign-in example}
+\begin{lstlisting}
+POST /api/auth/login
+Content-Type: application/json
+
+{"email":"user@example.org","password":"<user password>"}
+
+HTTP 200
+{"access_token":"<JWT>","refresh_token":"<JWT>","expires_in":900,
+ "role":"user","user":{"id":"<id>","name":"User","role":"user"}}
+\end{lstlisting}
+{\footnotesize Abbreviated example with synthetic credentials. Deployment secrets remain outside version control.}
+
+\chapterpage{05}{Queries and asynchronous operations}{MODULES A AND B}
+\sub{Analytics catalogue}
+The following GET routes under \code{/api/analytics/} require login. Date filters use ISO \code{start} and \code{end} values. Paginated lists use \code{page} and \code{limit}. The global summary also accepts a country code such as \code{ESP}.
+\par\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{4.9cm}Y@{}}
+\toprule\textbf{Relative route} & \textbf{Interpretation}\\\midrule
+\code{global-summary} & Notice-country pairs, distinct countries and indicator coverage.\\
+\code{country-profile} & Notice totals and latest life expectancy by country.\\
+\code{regional-comparison} & Regional mean, sample size and notice totals.\\
+\code{source-comparison}, \code{trends} & WHO and CDC overlap by country and annual publisher series.\\
+\code{summary}, \texttt{countries/\{country\}} & Provider totals and country context by name.\\
+\code{timeline} & Daily counts per provider. Annual World Bank data uses 1 January as a date convention.\\
+\code{source-overlap} & Countries appearing in more than one notice channel.\\
+\code{hazard-context} & Notices and hazards with matching country names and $|d_1-d_2|\leq30$ days. Timing alone cannot establish causation.\\
+\code{my-usage} & Request counts, errors and mean latency for the signed-in user.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\begin{lstlisting}
+GET /api/analytics/global-summary?country=ESP
+Authorization: Bearer <JWT>
+
+HTTP 200
+{"notices":0,"locations":0,"indicator_countries":1,
+ "countries":1,"undated":0,"incomplete":[]}
+\end{lstlisting}
+This abbreviated response from 21 December has an indicator for Spain and zero notices in the retained window. Healthy feeds cannot establish the absence of an outbreak. The atlas marks a WHO notice as corroborated only when a CDC travel notice also matches its country and a disease-specific title term.
+\sub{Administrative operations}
+\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{8.3cm}Y@{}}
+\toprule\textbf{Method and path under /api} & \textbf{Result}\\\midrule
+\texttt{POST /etl/\{source\}/run} & 202 and a job keyed by the client.\\
+\texttt{GET /etl/\{source\}/results}, \texttt{GET /etl/\{source\}/history} & Latest result and paginated history.\\
+\texttt{GET /etl/runs/\{id\}}, \texttt{GET /runs/\{id\}/watch} & Current state and SSE stream.\\
+\texttt{GET /admin/raw/\{source\}}, \code{GET /admin/records} & Original fields and normalized records.\\
+\code{GET /admin/usage}, \code{GET /admin/sources} & Usage by account and endpoint, and the latest runs.\\
+\code{POST /quantum/jobs}, \code{GET /quantum/jobs}, \texttt{GET /quantum/jobs/\{id\}} & Submit (202), list recent jobs and retrieve a stored result.\\
+\bottomrule
+\end{tabularx}
+\endgroup
+
+\chapterpage{06}{Two roles, two workflows}{MODULE C}
+{\centering\includegraphics[width=.81\linewidth,trim=0 0 0 54,clip]{figures/user.png}\par}{\footnotesize\color{muted}Figure 2. Standard account. On 21 December the dashboard showed 88 notice-country pairs, 42 countries with notices and 211 countries with estimates. The date range and country filters narrow the selection.\par}
+\fig{admin}{Figure 3. Administrator account. The ingestion panel lets an administrator request a fresh catalogue, review previous runs and inspect original fields. The first visible run fetched 296 records and stored 211.}
+FastAPI checks permissions on every protected operation. Hiding controls only simplifies navigation. Standard users can inspect their own profile and usage. Administrators also manage accounts, monitor errors and latency, and submit quantum jobs.
+
+\chapterpage{07}{Exploring the map and simulations}{MODULE C}
+The cover shows the atlas with the Hotspots layer selected. Panning and zooming separate nearby observations. A marker opens a time-stamped record with its source link. The timeline filters the records already downloaded. It cannot recover earlier snapshots.
+\sub{Reading a hotspot}
+The worker deduplicates MODIS pixels by satellite, acquisition time and coordinates. It keeps detections with confidence of at least 80 out of 100 and ranks them by fire radiative power in megawatts. The displayed 500 are a selected sample. One heat source can generate several pixels, and industrial activity can also produce a thermal anomaly. Country labels come from simplified Natural Earth boundaries.
+\par{\centering\includegraphics[width=.80\linewidth]{figures/lleida.png}\par}
+{\footnotesize\color{muted}Figure 4. The Lleida scenario after applying Open-Meteo conditions. The wind originates at $295^\circ$. Streets, parks, the Segre and the Seu Vella outline come from \href{https://www.openstreetmap.org/copyright}{OpenStreetMap contributors (ODbL)}.}
+\sub{A reproducible fire scenario}
+Four cells near the Seu Vella ignite on a $64\times38$ grid. Each burns for three hourly turns. River cells are excluded. For temperature $T$ in degrees Celsius, humidity $H$ in percent and precipitation $P$ in millimetres, the illustrative dryness control is
+\[
+ D=\operatorname{round}\bigl(\min(100,\max(0,100-H+(T-20)/2-10P))\bigr).
+\]
+In Figure 4, $T=8.3$, $H=81$ and $P=0$ give $D=13$. Wind strength is twice the speed in km/h, rounded and capped at 100. The base spread probability is $0.32(D/100)(1-S/100)$ for suppression $S$. Wind and slope modify each neighbor's chance. Fixed draws allow a saved run to be compared with a changed setting. These assumptions have no predictive calibration.
+\sub{World outbreak game}
+The separate game uses twelve countries connected by invented routes. Players spend daily points on local growth, travel or a slower response. A run ends on reaching every country with at least 50\% mean spread, reaching 100 response points or reaching day 45. The game is independent of the public health feeds.
+
+\chapterpage{08}{Failure recovery and observability}{N1 AND N3}
+\sub{What happens when a dependency fails?}
+Provider HTTP calls have a 15-second I/O timeout and at most three attempts. Network failures, HTTP 429 and server errors trigger backoff of one and two seconds. A numeric \code{Retry-After} up to 30 seconds can extend the wait. Other 4xx responses stop the request. After a failed run, the scheduler waits two minutes before trying again. Timers apply per attempt, so the complete run can exceed 15 seconds.
+
+The health endpoint reports the database, gRPC availability and each source separately. The snapshot age equals the current UTC time minus the last successful update. A previous success with a later failure or an age exceeding its interval by more than 120 seconds is marked stale. A source without a successful download is unavailable.
+\sub{Controlled tests on 20 December}
+\begin{tabularx}{\linewidth}{@{}L{3.9cm}Y@{}}
+\toprule\textbf{Intervention} & \textbf{Observed response}\\\midrule
+Stop ingestion & Health reported a live database, unavailable ingestion and degraded overall status. The reports endpoint still returned all 87 stored notices.\\
+Force the WHO adapter to fail & The manual POST returned 202. The progress stream ended with \code{ConnectionError} and zero writes. WHO data remained accessible with an age of 60 seconds. The API still returned 87 notices.\\
+Restore the worker & A fresh run retrieved 100 WHO items and retained 61. The source returned to live status. Subsequent refreshes explain why Figure 2 contains 88 notices.\\
+\bottomrule
+\end{tabularx}
+\sub{Tracing a request}
+FastAPI assigns a request identifier and returns it in \code{X-Request-ID}. Each structured log line contains the route template, method, user identifier where available, status and elapsed time. The following local samples have shortened identifiers and reformatted whitespace.
+\begin{lstlisting}
+{"time":"2026-12-21 09:56:10.981842+00:00","request_id":"59df66a1...",
+ "method":"GET","endpoint":"/auth/me","user":null,"status":401,"ms":0.77}
+{"time":"2026-12-21 09:56:11.415373+00:00","request_id":"97e3dfea...",
+ "method":"GET","endpoint":"/analytics/global-summary",
+ "user":"98fd2d48...","status":200,"ms":8.43}
+\end{lstlisting}
+Bodies, cookies, passwords and tokens are excluded. The usage panel groups requests by account or route. Its error percentage is $100\,n_{\mathrm{status}\ge400}/n$. The middleware logs 503 responses to standard output but skips database storage for them. The dashboard can therefore understate failures during a database outage.
+\note{\textbf{Reproduce the first test.} Run \code{docker compose stop ingestion}, inspect \code{/api/health} and reload the atlas with an authenticated session. Restore the service with \code{docker compose start ingestion}.}
+
+\chapterpage{09}{Load test and cache evaluation}{N2}
+\sub{Method}
+On 20 December, k6 ran four 60-second tests against the local REST API. Each virtual user requested \code{global-summary} and then \code{trends} using an authenticated account, followed by a 400 ms pause. Each run used 10 or 30 concurrent users. Registration and cleanup were excluded. The requests read local snapshots and did not generate load on public providers.
+
+Repeated MongoDB reads and decoding of unchanged snapshots were the suspected bottleneck. The indicator snapshot alone held 2,110 rows. The optimization stores the five input snapshots in a process-local cache keyed by a ten-second clock bucket. It can delay visibility of a refresh by up to ten seconds. Setting \code{ANALYTICS_CACHE_SECONDS=0} disables it.
+\sub{Measured results by endpoint}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrlrrrrr@{}}
+\toprule
+\textbf{TTL} & \textbf{Users} & \textbf{Route} & \textbf{Calls} & \textbf{Calls/s} & \textbf{p50 ms} & \textbf{p95 ms} & \textbf{Errors}\\\midrule
+Off &10&Summary&1,379&22.98&14.87&46.22&0\%\\
+Off &10&Trends&1,379&22.98&13.24&37.66&0\%\\
+10 s&10&Summary&1,350&22.50&29.35&48.97&0\%\\
+10 s&10&Trends&1,350&22.50&16.33&43.11&0\%\\\midrule
+Off &30&Summary&4,078&67.97&9.29&62.64&0\%\\
+Off &30&Trends&4,078&67.97&9.33&56.22&0\%\\
+10 s&30&Summary&4,225&70.42&9.60&36.83&0\%\\
+10 s&30&Trends&4,225&70.42&9.12&34.53&0\%\\\bottomrule
+\end{tabular*}
+\par{\footnotesize\color{muted}Throughput is the number of completed requests per route divided by 60 seconds. p50 is the median. p95 is the time within which 95\% of measured requests finished.}
+\sub{Tail latency at 30 concurrent users}
+\begin{center}
+\begin{tikzpicture}[x=.145cm,y=.75cm,font=\small]
+\foreach \x in {0,10,20,30,40,50,60,70}{
+\draw[gray!25] (\x,0)--(\x,3.8);
+\node[below,text=muted] at (\x,0) {\x};}
+\foreach \y/\v/\c/\n in {3.3/62.64/warm/Summary off,2.5/36.83/leaf/Summary 10 s,1.4/56.22/warm/Trends off,0.6/34.53/leaf/Trends 10 s}{
+\node[left] at (0,\y) {\n};
+\fill[\c] (0,\y-.24) rectangle (\v,\y+.24);
+\node[right] at (\v,\y) {\v};}
+\node[right] at (71,0) {ms};
+\end{tikzpicture}
+\end{center}
+At 30 users the summary p95 fell by 41.2\% and trends by 38.6\%. Throughput rose by 3.6\%. At 10 users both p95 values increased and summary median latency nearly doubled. Each setting ran once on a shared machine. These data support a possible benefit under contention, with insufficient evidence for a general speedup.
+\note{\textbf{Reproduction.} Run \code{./benchmarks/run.sh} after the first successful downloads. It recreates the API for each setting. The measured counts and latencies are in \code{benchmarks/results.json}. The experiment predates the two environmental feeds.}
+
+\chapterpage{10}{The cost of an internal service}{OPTIONAL MODULE E}
+The shared Protocol Buffers contract lives in \code{backend/app/rpc/ingestion.proto}. Docker generates the bindings during the build. The worker has no published port. FastAPI authenticates with an environment-supplied secret in RPC metadata. Local gRPC traffic is unencrypted, so this design assumes a trusted private network.
+\sub{Following a manual run}
+\begin{lstlisting}
+POST /api/etl/who/run
+Authorization: Bearer <admin JWT>
+Idempotency-Key: demo-who-01
+
+HTTP 202
+{"run_id":"f7450474...","source":"who","status":"queued","finished":false}
+
+GET /api/runs/f7450474.../watch
+Authorization: Bearer <admin JWT>
+
+data: {"run_id":"f7450474...","source":"who","status":"failed",
+       "error":"ConnectionError","finished":true,"fetched":0,"stored":0}
+\end{lstlisting}
+The example uses a sample key and shortened output from the controlled failure. Use the complete returned identifier in a real request. \code{StartRun} deduplicates the pair of source and client key. Replaying a request returned its original identifier. \code{GetRun} reads state, \code{ListRuns} paginates history and \code{WatchRun} streams changes. The worker can be deployed separately from the REST processes.
+
+Unary calls have a four-second deadline and streaming calls have 90 seconds. Central error translation maps invalid input to 400, missing runs to 404, exhausted capacity to 429, unavailability to 503 and deadlines to 504. Failed service authentication maps to 502. A disconnected stream can be followed by a status request without resubmitting the job.
+\sub{Direct lookup versus GetRun}
+Ten threads read the same completed run. Each mode used 50 warm-up reads followed by 1,000 timed calls. Both paths query MongoDB and build the same protobuf message. Timing excludes HTTP and browser authentication. The second run used the application revision documented on the cover.
+\par\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule\textbf{Date} & \textbf{Path} & \textbf{Median ms} & \textbf{p95 ms} & \textbf{Median overhead}\\\midrule
+20 Dec & Direct & 1.519 & 2.992 & ---\\
+20 Dec & gRPC & 3.429 & 4.673 & +1.910 ms\\
+21 Dec & Direct & 1.582 & 3.069 & ---\\
+21 Dec & gRPC & 3.506 & 5.852 & +1.924 ms\\\bottomrule
+\end{tabular*}
+The extra process, dispatch, serialization and network transport added about 1.9 ms to the median in both runs. The tail varied more. Independent deployment and progress streaming justify the extra hop for occasional control requests. Serving every map read through this path would also expose reads to an ingestion outage.
+\begin{lstlisting}
+docker compose exec -T api python - < benchmarks/hop.py
+\end{lstlisting}
+
+\chapterpage{11}{A six-country Max-Cut experiment}{OPTIONAL MODULE F}
+\sub{From World Bank data to a weighted graph}
+An administrator selects 4 to 10 distinct countries and a period. The worker uses years shared by all selected countries. A request with no common year or identical means is rejected. For the 2015--2024 experiment the ten common years produced these mean life expectancies.
+\par\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule Country & ESP & FRA & IND & BRA & JPN & USA\\\midrule
+Mean years &83.29&82.54&70.36&75.12&84.15&78.11\\\bottomrule
+\end{tabular*}
+Let $m_i$ denote a country's mean. Edges connect every pair and weight the difference relative to the observed range. For a binary assignment $z$ the objective and approximation ratio are
+\[
+ w_{ij}=\frac{|m_i-m_j|}{\max_k m_k-\min_k m_k},\quad
+ C(z)=\sum_{i<j} w_{ij}\,\mathbf{1}[z_i\ne z_j],\quad
+ \rho=\frac{C(z_{\rm best\ sample})}{\max_z C(z)}.
+\]
+This measures differences in average longevity. Two countries with opposite trends can have the same mean. The partition cannot explain the causes of the differences.
+\sub{Circuit and classical optimizer}
+Following the \href{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}{IBM QAOA tutorial}, a depth-one Quantum Approximate Optimization Algorithm circuit prepares six qubits with Hadamard gates. Each edge applies $R_{ZZ}(-\gamma w_{ij})$ and each qubit receives $R_X(2\beta)$. A local statevector search over $12\times7$ angle pairs maximized the expected cut at $\gamma=\pi/4$ and $\beta=3\pi/32$. The final local sampling used seed 42. Exhaustive search evaluated all 64 assignments.
+\par\begingroup\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule\textbf{Method} & \textbf{Cut} & \textbf{Ratio} & \textbf{Queue (s)} & \textbf{Execution (s)} & \textbf{Shots}\\\midrule
+Exact search &5.741117&1.000&---&0.000060&---\\
+Qiskit simulator &5.741117&1.000&0.277&0.065816&1,024\\
+IBM hardware, not run &---&---&---&---&0\\\bottomrule
+\end{tabular*}\par\endgroup
+Both local methods grouped India, Brazil and the US opposite Spain, France and Japan. The exact timing is the median per solve over five batches of 1,000. Simulation includes score construction, angle search and sampling. Queue time measures local pickup. No hardware job was submitted, so hardware quality and latency remain unmeasured.
+\sub{What the comparison shows}
+Exact search was much faster. The simulator even enumerates all scores during optimization. A useful larger experiment would need a scalable objective estimator, sufficient low-error qubits and an end-to-end comparison with strong classical heuristics including queue delays.
+\note{\textbf{Remote execution.} A 202 response provides a durable job ID. The worker saves a local answer before any optional final hardware call. It reserves a slot and stores the IBM identifier when available. After 120 seconds it can fall back locally while a remote request remains queued. An uncertain submission must not consume a second slot automatically.}
+
+\chapterpage{12}{Deployment and verification}{MODULE D}
+\sub{Starting from a clean checkout}
+Use Docker with Compose 2.20.2 or newer, OpenSSL and a POSIX shell. The environmental feeds and their user interfaces were integrated into \code{main} in \href{https://github.com/pllinasv/GlobalPulse/pull/16}{pull request 16}. Clone the repository and run the command below from its root. To reproduce the application version evaluated here, check out revision \code{eca10dd} before starting.
+\begin{lstlisting}
+# From the project root
+./start.sh
+\end{lstlisting}
+The script prepares an ignored \code{.env}, generates JWT and gRPC secrets and an initial administrator password, then builds and starts the stack. The three database members elect a primary. Initial downloads take place in the background. The first page may be empty while the country catalogue loads.
+\begin{lstlisting}
+docker compose ps
+curl -fsS http://127.0.0.1:8000/api/health
+\end{lstlisting}
+Open \href{http://localhost:3000}{localhost:3000} and register a standard user. For administrator tasks use the local \code{ADMIN_EMAIL} and \code{ADMIN_PASSWORD} values. Check the Sources panel, start a WHO run and compare the history with the current snapshot. Use \code{docker compose down} to stop services while retaining named volumes.
+
+The API limits browser origins to the configured interface and its loopback equivalent. The local deployment publishes the API and web ports on loopback. MongoDB relies on network isolation. A public deployment would need TLS, secure cookies, authenticated database access and a reviewed secret management policy.
+\sub{Automated verification}
+\begin{lstlisting}
+(cd backend && uv run --python 3.13 python -m unittest discover -s tests)
+(cd frontend && pnpm install --frozen-lockfile && pnpm lint && \
+  node --test tests/*.mjs && pnpm build)
+docker compose run --rm --no-deps quantum python -m unittest test_worker
+\end{lstlisting}
+\begin{tabularx}{\linewidth}{@{}L{3.4cm}rY@{}}
+\toprule\textbf{Suite} & \textbf{Passed} & \textbf{Examples of behavior checked}\\\midrule
+Backend & 23 & Sign-in and revocation, permissions, mocked ETL, analytical joins, duplicate requests, stale weather and FIRMS filtering.\\
+Frontend & 12 & Repeatability, terrain-specific ignition, wind reversal, blocked spread, choices and end conditions.\\
+Quantum & 2 & Local worker computations using the container image.\\\bottomrule
+\end{tabularx}
+\par The frontend uses Node 22.18 or later and pnpm 10.28.2. The production build and lint checks passed. Browser checks exercised sign-in, both roles, hotspot search and weather controls at desktop and mobile widths. A clean-volume startup was checked during platform development. The environmental extension was checked against the running stack.
+
+\chapterpage{13}{Use of generative AI}{DISCLOSURE}
+\sub{Scope and attribution}
+OpenAI Codex (GPT-6) assisted with repository review, interface design and implementation, service code, integration, debugging, test execution and documentation. It also drafted and typeset this report in LaTeX. The project team supplied the brief, visual references and iterative design feedback. The team reported no additional generative AI tools outside this conversation.
+\sub{Prompt record}
+The following are English translations of the relevant requests, grouped by task. Short follow-ups referring to earlier messages are shown with their context.
+\par\begingroup\small
+\begin{tabularx}{\linewidth}{@{}L{3.3cm}Y@{}}
+\toprule\textbf{Task} & \textbf{Requests translated from Spanish}\\\midrule
+Review and setup & \textquotedblleft{}Look at what the project is about and tell me if there is an assignment brief.\textquotedblright{} \textquotedblleft{}Fix the pending PR.\textquotedblright{} \textquotedblleft{}Run the project locally.\textquotedblright{}\\
+Simulation and UI & \textquotedblleft{}Complete the missing simulation features.\textquotedblright{} \textquotedblleft{}Make a frontend proposal that is intuitive, easy to use, futuristic and minimalist.\textquotedblright{} Two reference images illustrated a global network and a pixel map.\\
+Iteration & \textquotedblleft{}I can't zoom properly with the pixels. Try something different and original.\textquotedblright{} \textquotedblleft{}Make the redesign the main page.\textquotedblright{}\\
+Services & \textquotedblleft{}Do all of sections 1, 2 and 3, including gRPC and quantum computing.\textquotedblright{} \textquotedblleft{}Fix the conflicts.\textquotedblright{}\\
+Verification & \textquotedblleft{}Check the latest changes on main.\textquotedblright{} \textquotedblleft{}Fix the tests and README, create a PR and merge it into main.\textquotedblright{}\\
+Extension & \textquotedblleft{}Can we add a new API or functionality? How is quantum going?\textquotedblright{} \textquotedblleft{}Implement these APIs.\textquotedblright{} The selected sources were Open-Meteo and NASA FIRMS.\\
+Documentation & \textquotedblleft{}Explain what my app does.\textquotedblright{} \textquotedblleft{}Write the report in LaTeX as requested in the brief.\textquotedblright{} \textquotedblleft{}Leave the hours blank for now.\textquotedblright{} \textquotedblleft{}Write everything in English.\textquotedblright{}\\
+\bottomrule
+\end{tabularx}
+\endgroup
+\sub{Generated UI code and evaluation}
+These excerpts from \code{Weather.tsx} and \code{Scenario.tsx} show the user action and the callback that resets the scenario. Formatting is condensed.
+\begin{lstlisting}
+<button onClick={() => { onApply(c); /* status message omitted */ }}>
+  {live ? "Use current weather" : "Use saved weather"}
+</button>
+
+<Weather onApply={(conditions) => {
+  seek(0); restore(null); setDemo("");
+  setSettings(applyConditions(settings, conditions));
+}} />
+\end{lstlisting}
+The pixel design obscured detail when zooming. A vector map with grouped markers preserved navigation. Testing the generated layout at 390 pixels revealed that desktop styles hid the hotspot selection note. A mobile override restored it. Another test failure exposed the assumption that both terrain models started with five cells. Separate expectations now check four ignition cells in Lleida and five in the original grid model.
+
+\chapterpage{14}{Contributions and conclusions}{PROJECT RECORD}
+\sub{Work recorded in the repository}
+The commit history associates Aleix Rosinach with the vector atlas, simulation comparisons, MongoDB deployment, integrated service branch, benchmarks and environmental feeds. Pol Llinàs contributed the initial distributed platform and dashboard, map performance changes, the outbreak game, source coverage correction and Lleida terrain. This summary describes repository activity. Commit counts cannot establish hours worked.
+\sub{Time spent by module}
+\begingroup\renewcommand{\arraystretch}{1.6}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule\textbf{Module} & \textbf{Aleix Rosinach (h)} & \textbf{Pol Llinàs (h)}\\\midrule
+A \quad Data integration and ETL &&\\\midrule
+B \quad REST API and analytics &&\\\midrule
+C \quad User and administrator interfaces &&\\\midrule
+D \quad Deployment &&\\\midrule
+N \quad Resilience, load testing and observability &&\\\midrule
+E \quad Internal gRPC service &&\\\midrule
+F \quad Quantum job service &&\\\midrule
+Report and documentation &&\\\midrule
+\textbf{Total} &&\\\bottomrule
+\end{tabularx}\par\endgroup
+\sub{Conclusions}
+The most useful result of separating ingestion from reads was visible during failure. Users retained access to all stored notices and could see how old they were. That separation costs an extra service and a measurable delay for administrative operations. The cache experiment showed that a change that helps the upper tail at 30 users may hurt lighter workloads.
+
+The main analytical constraint is the short history of each feed. Preserving dated snapshots under a retention policy would make historical comparisons more reliable. The quantum exercise demonstrated queue handling and exact verification. Testing a real device remains open. The default configuration disables hardware. Any authorized experiment must respect the team-wide maximum of five jobs and 4,000 shots per job across deployments. The worker requests 1,024 shots.
+\sub{Implementation and evidence}
+\href{https://github.com/pllinasv/GlobalPulse}{Project repository} \quad / \quad
+\href{https://fastapi.tiangolo.com/}{FastAPI} \quad / \quad
+\href{https://grpc.io/docs/languages/python/}{gRPC Python} \quad / \quad
+\href{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}{IBM QAOA}
+\par Source links are embedded in Section 2. The repository includes \code{docs/platform.md}, \code{docs/api.md}, \code{docs/evaluation.md} and the benchmark scripts. Requirements follow the University of Lleida brief, \emph{Distributed Computing, Project 2: Web Services, 2026--27}, pp. 1--10.
+\end{document}

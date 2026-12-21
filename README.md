@@ -41,6 +41,10 @@ backend/              FastAPI application
   app/main.py         Application entry point
 ```
 
+## Project report
+
+Read the [English report](report/GlobalPulse.pdf) or download the [LaTeX project with figures](report/GlobalPulse-LaTeX.zip). To rebuild the PDF, run `tectonic GlobalPulse.tex` from the `report` directory.
+
 ## Run from a clean checkout
 
 If upgrading from YugabyteDB, read the [storage transition notes](PROJECT_STATUS.md) first. Existing data is not automatically migrated.
