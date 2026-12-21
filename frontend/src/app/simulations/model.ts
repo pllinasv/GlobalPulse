@@ -1,4 +1,4 @@
-import { segrePaths, seuVellaCenter } from "./lleida-city";
+import { segrePaths, seuVellaCenter } from "./lleida-city.ts";
 
 export const width = 64,
   height = 38,
