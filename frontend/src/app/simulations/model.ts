@@ -7,13 +7,34 @@ export const defaults = {
   outbreak: { Transmission: 55, "Contact reduction": 15, "Recovery time": 5 },
   wildfire: {
     Dryness: 70,
-    "Eastward wind": 35,
+    "Wind strength": 35,
+    "Wind from": 270,
     "Uphill slope": 20,
     Suppression: 10,
   },
 };
 export type Mode = keyof typeof defaults;
 export type Settings = Record<string, number>;
+export type Conditions = {
+  temperature_c: number;
+  humidity_pct: number;
+  precipitation_mm: number;
+  wind_kmh: number;
+  wind_from_deg: number;
+  published: string;
+};
+
+// Illustrative controls only. Humidity is a proxy for dryness, not fuel moisture.
+export function applyConditions(settings: Settings, current: Conditions): Settings {
+  const clamp = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
+  return {
+    ...settings,
+    Dryness: clamp(100 - current.humidity_pct + (current.temperature_c - 20) / 2 - 10 * current.precipitation_mm),
+    "Wind strength": clamp(current.wind_kmh * 2),
+    "Wind from": Math.round(current.wind_from_deg) % 360,
+  };
+}
+
 export function noise(i: number, t = 0) {
   const n = Math.sin(i * 37.31 + t * 17.53) * 43758.5453;
   return n - Math.floor(n);
@@ -69,6 +90,10 @@ export const fictionalTerrain = makeTerrain((x, y, i) => {
 // Positive values count down active turns. -1 is recovered or burned.
 export function simulate(mode: Mode, settings: Settings) {
   const fire = mode === "wildfire";
+  // Meteorological bearings point to the origin. Screen y increases southward.
+  const angle = (settings["Wind from"] * Math.PI) / 180;
+  const windX = fire ? -Math.sin(angle) * settings["Wind strength"] / 100 : 0;
+  const windY = fire ? Math.cos(angle) * settings["Wind strength"] / 100 : 0;
   const map = fire ? terrain : fictionalTerrain;
   const duration = fire ? 3 : settings["Recovery time"];
   const ignition = fire
@@ -103,7 +128,7 @@ export function simulate(mode: Mode, settings: Settings) {
         const chance = fire
           ? ((0.32 * settings.Dryness) / 100) *
             (1 - settings.Suppression / 100) *
-            (1 + ((target.x - origin.x) * settings["Eastward wind"]) / 100) *
+            Math.max(0, 1 + (target.x - origin.x) * windX + (target.y - origin.y) * windY) *
             (1 +
               ((target.slope - origin.slope) * settings["Uphill slope"]) / 50)
           : ((0.23 * settings.Transmission) / 100) *

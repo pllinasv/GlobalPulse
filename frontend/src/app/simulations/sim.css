@@ -333,3 +333,18 @@
   padding: 4px 12px;
   margin: 0 0 16px;
 }
+
+.lab .weather-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 0;
+  border-block: 1px solid currentColor;
+  font-variant-numeric: tabular-nums;
+}
+.weather-strip > div { display: grid; gap: 4px; margin-right: auto; }
+.weather-strip span, .weather-strip button { display: inline-flex; align-items: center; gap: 7px; }
+.weather-strip svg { color: var(--accent); }
+.weather-strip [role="status"]:empty { display: none; }
+.weather-strip [role="status"] { flex-basis: 100%; }
