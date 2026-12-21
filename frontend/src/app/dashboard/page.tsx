@@ -22,7 +22,7 @@ function Chart({ rows }: { rows: Row[] }) {
   const first = Number(rows[0].year);
   const span = Number(rows[rows.length - 1].year) - first;
   const x = (i: number) =>
-    span ? 36 + (528 * (Number(rows[i].year) - first)) / span : 300;
+    span ? `${6 + (88 * (Number(rows[i].year) - first)) / span}%` : "50%";
   const y = (n: number) => 145 - (n / max) * 112;
   return (
     <section className="panel">
@@ -33,14 +33,16 @@ function Chart({ rows }: { rows: Row[] }) {
       </p>
       <svg
         className="annual"
-        viewBox="0 0 600 196"
         role="img"
         aria-label="Annual WHO and CDC publication counts"
       >
         {[0, 1, 2].map((n) => (
-          <path
+          <line
             key={n}
-            d={"M20 " + (145 - n * 56) + "H580"}
+            x1="3%"
+            x2="97%"
+            y1={145 - n * 56}
+            y2={145 - n * 56}
             stroke="var(--line)"
             strokeDasharray="3 5"
           />

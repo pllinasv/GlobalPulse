@@ -1,7 +1,5 @@
 .lab {
-  max-width: 1320px;
-  margin: auto;
-  padding: 0 4vw 50px;
+  padding: 0 var(--edge) 50px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }

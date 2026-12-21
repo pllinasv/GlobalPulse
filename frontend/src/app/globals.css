@@ -7,6 +7,7 @@
   --surface: #0a1a22f5;
   --ink: #e6f4f6;
   --mono: "IBM Plex Mono", monospace;
+  --edge: clamp(14px, 1.65vw, 32px);
   --base: #06121b;
   --amber: #ffba68;
   --highlight: #12363e;
@@ -25,11 +26,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .atlas-map__canvas, .atlas-map .leaflet-container { background: #123239 url('/world-land.svg') center / cover no-repeat; }
 .atlas-map .leaflet-container { font-family: 'DM Sans', Arial, sans-serif; }
 .atlas-map--dark .leaflet-tile-pane { filter: invert(.92) hue-rotate(180deg) saturate(.75) brightness(1.35) contrast(.85); }
-.atlas-map__style { position: absolute; z-index: 3; right: 3vw; top: 90px; display: flex; padding: 3px; background: var(--surface); border: 1px solid #86a79c82; box-shadow: 0 12px 35px #0006; }
+.atlas-map__style { position: absolute; z-index: 3; right: var(--edge); top: 90px; display: flex; padding: 3px; background: var(--surface); border: 1px solid #86a79c82; box-shadow: 0 12px 35px #0006; }
 .atlas-map__style button { border: 0; background: transparent; padding: 8px 12px; color: var(--muted); text-transform: uppercase; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
 .atlas-map__style button.active { background: var(--accent); color: var(--base); }
 .atlas-map__error { position: absolute; z-index: 5; top: 45%; left: 50%; transform: translate(-50%,-50%); width: 250px; padding: 16px; background: #0d2b2eed; border: 1px solid var(--accent); color: white; font-size: 12px; text-align: center; }
-.atlas-map .leaflet-top.leaflet-right { top: 90px; right: calc(3vw + 110px); }
+.atlas-map .leaflet-top.leaflet-right { top: 90px; right: calc(var(--edge) + 110px); }
 .atlas-map .leaflet-control-zoom { border: 1px solid #8da99e80; border-radius: 0; background: var(--surface); box-shadow: 0 12px 35px #0006; }
 .atlas-map .leaflet-control-zoom a { width: 36px; height: 36px; line-height: 34px; border-radius: 0; border-color: #57756f80; background: var(--surface); color: var(--ink); }
 .atlas-map .leaflet-control-zoom a:hover { background: var(--accent); color: var(--base); }
@@ -41,7 +42,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .atlas-point.is-selected { filter: drop-shadow(0 0 14px var(--amber)); }
 .atlas-map .atlas-tooltip { background: var(--surface); border: 1px solid var(--line); border-radius: 0; color: white; font-size: 10px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; box-shadow: 0 8px 20px #0008; }
 .atlas-map .atlas-tooltip::before { border-top-color: var(--line); }
-.masthead { position: relative; z-index: 4; display: flex; align-items: center; gap: 30px; height: 70px; padding: 0 3vw; border-bottom: 1px solid #cce5d528; background: var(--surface); backdrop-filter: blur(18px); }
+.masthead { position: relative; z-index: 4; display: flex; align-items: center; gap: 30px; height: 70px; padding: 0 var(--edge); border-bottom: 1px solid #cce5d528; background: var(--surface); backdrop-filter: blur(18px); }
 .masthead .identity { display: flex; align-items: center; gap: 10px; }
 .identity-pulse { display: grid; place-items: center; width: 36px; height: 36px; color: var(--accent); }
 .identity-pulse svg { width: 24px; height: 24px; }
@@ -49,11 +50,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .header-caption { color: var(--muted); font-size: 12px; }
 .about-button { margin-left: auto; padding: 8px 13px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); font-size: 12px; }
 .about-button:hover { background: var(--highlight); }
-.region-rail { position: absolute; z-index: 3; top: 96px; left: 3vw; display: flex; flex-direction: column; width: 160px; gap: 4px; }
+.region-rail { position: absolute; z-index: 3; top: 96px; left: var(--edge); display: flex; flex-direction: column; width: 160px; gap: 4px; }
 .region-option { padding: 10px 12px; border: 1px solid transparent; border-radius: 4px; background: var(--surface); color: var(--ink); text-align: left; font-size: 12px; backdrop-filter: blur(10px); }
 .region-option:hover { background: var(--highlight); }
 .region-option.is-active { border-color: var(--accent); background: var(--accent); color: var(--base); font-weight: 700; }
-.report-detail { position: absolute; z-index: 4; right: 3vw; bottom: 238px; width: min(350px, calc(100vw - 32px)); padding: 23px 24px 18px; border: 1px solid #b8d0bc7a; border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: 0 15px 50px #0007; }
+.report-detail { position: absolute; z-index: 4; right: var(--edge); bottom: 238px; width: min(350px, calc(100vw - 32px)); padding: 23px 24px 18px; border: 1px solid #b8d0bc7a; border-radius: 6px; background: var(--surface); color: var(--ink); box-shadow: 0 15px 50px #0007; }
 .detail-close { position: absolute; top: 13px; right: 14px; border: 0; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; }
 .detail-eyebrow { padding-right: 22px; color: var(--muted); font-size: 11px; font-weight: 700; }
 .report-detail h1 { margin: 14px 0 10px; font: 800 24px/1.2 'DM Sans', sans-serif; letter-spacing: -.8px; }
@@ -62,7 +63,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .detail-disclaimer { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.4; }
 .activity-status { margin-top: 8px !important; color: var(--accent) !important; font-size: 11px !important; font-weight: 700; }
 .reports-dock { position: absolute; z-index: 4; inset: auto 0 0; height: 218px; background: var(--surface); color: var(--ink); box-shadow: 0 -12px 40px #0004; }
-.dock-top { display: flex; justify-content: space-between; align-items: center; height: 67px; padding: 0 3vw; border-bottom: 1px solid var(--line); }
+.dock-top { display: flex; justify-content: space-between; align-items: center; height: 67px; padding: 0 var(--edge); border-bottom: 1px solid var(--line); }
 .dock-heading h2 { margin: 0; font: 800 20px 'DM Sans', sans-serif; letter-spacing: -.7px; }
 .dock-heading h2 span { margin-left: 5px; color: var(--muted); font: 600 12px 'DM Sans', sans-serif; }
 .dock-heading p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
@@ -83,7 +84,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .row-category { margin-top: auto; color: var(--muted); font-size: 10px; }
 .row-arrow { position: absolute; top: 15px; right: 16px; color: var(--muted); font-size: 16px; }
 .reports-empty { display: grid; place-items: center; width: 100%; color: var(--muted); font-size: 12px; }
-.dock-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 34px; padding: 0 3vw; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+.dock-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 34px; padding: 0 var(--edge); border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
 .info-backdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 16px; background: #021014a8; backdrop-filter: blur(4px); }
 .info-sheet { position: relative; width: min(460px, 100%); padding: 34px; border-radius: 7px; background: var(--surface); color: var(--ink); box-shadow: 0 20px 70px #0007; }
 .info-close { position: absolute; top: 17px; right: 20px; border: 0; background: transparent; color: var(--muted); font-size: 26px; }

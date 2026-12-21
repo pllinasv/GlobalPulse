@@ -104,15 +104,15 @@
 .access {
   display: grid;
   grid-template-columns: 1fr minmax(340px, 440px);
-  padding: 6vw 10vw;
+  padding: 32px var(--edge);
   align-items: center;
   position: relative;
   overflow: hidden;
 }
 .access-map {
   position: absolute;
-  inset: 0 40% 0 -12%;
-  background: url("/world-land.svg") center/contain no-repeat;
+  inset: 0;
+  background: url("/world-land.svg") center/cover no-repeat;
   opacity: 0.65;
   filter: hue-rotate(20deg);
   mask-image: radial-gradient(ellipse, #000 5%, transparent 68%);
@@ -145,7 +145,7 @@
   color: var(--ink);
 }
 .dashboard {
-  padding: 24px max(5vw, calc((100vw - 1200px) / 2)) 80px;
+  padding: 24px var(--edge) 80px;
 }
 .dashboard header {
   min-height: 64px;
@@ -236,7 +236,6 @@
   border-radius: 12px;
 }
 .dashboard form.panel {
-  max-width: 720px;
   grid-template-columns: minmax(0, 1fr);
 }
 .dashboard .totals {
@@ -278,7 +277,7 @@
 }
 .dashboard .annual {
   width: 100%;
-  max-height: 320px;
+  height: 196px;
 }
 .dashboard .annual text {
   font: 12px var(--mono);
@@ -287,8 +286,16 @@
 .dashboard .annual > text {
   fill: var(--muted);
 }
-.dashboard .annual path {
-  stroke: var(--line);
+@media (min-width: 900px) {
+  .dashboard form.panel:has(> label) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dashboard form.panel > :not(label) {
+    grid-column: 1 / -1;
+  }
+  .dashboard form .bar label {
+    flex: 1 1 180px;
+  }
 }
 @media (max-width: 700px) {
   .access {
@@ -311,7 +318,7 @@
     padding: 8px;
   }
   .dashboard .annual text {
-    font-size: 18px;
+    font-size: 10px;
   }
   .dashboard .totals {
     font-size: 10px;

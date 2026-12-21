@@ -1,5 +1,4 @@
 .nova {
-  --edge: clamp(14px, 1.65vw, 32px);
   color: var(--ink);
   font:
     14px "DM Sans",
