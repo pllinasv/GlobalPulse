@@ -1,6 +1,6 @@
 name: globalpulse
 x-db: &db
-  image: mongo:8.0
+  image: docker.io/library/mongo:8
   command: ["mongod", "--replSet", "gp", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
   restart: unless-stopped
   networks: [private]
@@ -32,7 +32,7 @@ services:
     <<: *db
     volumes: [db3:/data/db]
   init:
-    image: mongo:8.0
+    image: docker.io/library/mongo:8
     networks: [private]
     depends_on:
       db1: {condition: service_healthy}
@@ -88,6 +88,7 @@ services:
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     depends_on: [api]
 networks:
+  default: {}
   providers: {}
   private: {internal: true}
 volumes:
