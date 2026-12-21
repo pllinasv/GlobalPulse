@@ -353,11 +353,17 @@
 .filterline label {
   min-width: 0;
 }
-.nova select {
+.filterline label:not(.year-filter) {
+  flex: 1 1 210px;
+}
+.filterline label:not(.year-filter) select {
+  width: 100%;
+}
+.nova :is(.filterline, .popover) select {
   cursor: pointer;
   border: 1px solid var(--line);
   background: #102731;
-  max-width: 114px;
+  max-width: 100%;
   padding: 6px;
   border-radius: 6px;
 }

@@ -53,6 +53,7 @@ export function Comparison({ countries }: { countries: Country[] }) {
         {codes.map((code, i) => (
           <select
             key={i}
+            title={countries.find((c) => c.code === code)?.name}
             style={{ color: colors[i] }}
             aria-label={"Country " + (i + 1)}
             value={code}
@@ -237,6 +238,7 @@ export function Alerts({
         </select>
         <select
           aria-label="Alert location"
+          title={country || "All locations"}
           value={country}
           onChange={(e) => select(e.target.value)}
         >
