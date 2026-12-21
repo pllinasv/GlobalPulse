@@ -2,6 +2,8 @@ from app.db import database, now
 
 # Polling intervals in seconds.
 INTERVALS = {
+    "weather": 900,
+    "firms": 3600,
     "countries": 86400,
     "indicators": 86400,
     "who": 21600,
@@ -13,9 +15,12 @@ INTERVALS = {
 }
 
 
-def snapshots(names=None):
+def snapshots(names=None, *, metadata_only=False):
     names = names or INTERVALS.keys()
-    docs = database().snapshots.find({"_id": {"$in": list(names)}}, {"raw": 0})
+    docs = database().snapshots.find(
+        {"_id": {"$in": list(names)}},
+        {"raw": 0, "rows": 0} if metadata_only else {"raw": 0},
+    )
     return {d["_id"]: d for d in docs}
 
 

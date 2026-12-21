@@ -11,7 +11,7 @@ router = APIRouter(tags=["health"])
 def health_check():
     state = {"status": "ok", "database": "live", "ingestion": "live"}
     try:
-        state["sources"] = metadata(snapshots(), INTERVALS)
+        state["sources"] = metadata(snapshots(metadata_only=True), INTERVALS)
     except PyMongoError:
         state.update(database="unavailable", sources=metadata({}, INTERVALS))
     try:

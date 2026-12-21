@@ -11,7 +11,7 @@ from uuid import uuid4
 
 import grpc
 from pymongo.errors import PyMongoError
-from app.api import events, reports
+from app.api import environment, events, reports
 from app.transport import raw
 from app.db import database, now
 from app.sources import INTERVALS, rows, snapshots
@@ -26,6 +26,8 @@ def collect(source):
     if os.getenv("FAIL_SOURCE") == source:
         raise ConnectionError("controlled outage")
     providers = {
+        "weather": environment.weather,
+        "firms": environment.hotspots,
         "countries": reports._countries,
         "news": events._news,
         "disasters": events._disasters,

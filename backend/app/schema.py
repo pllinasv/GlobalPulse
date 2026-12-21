@@ -31,6 +31,32 @@ requests = {
     "submit": {"items": ["ESP", "USA", "IND", "BRA"], "start": 2018, "end": 2024},
 }
 examples = {
+    "lleida_conditions": {
+        "status": "live",
+        "age_seconds": 15,
+        "current": {
+            "temperature_c": 12,
+            "humidity_pct": 70,
+            "wind_kmh": 9,
+            "wind_from_deg": 240,
+            "precipitation_mm": 0,
+            "published": "2026-01-02T15:00:00+00:00",
+        },
+    },
+    "thermal_detections": {
+        "status": "live",
+        "limit": 500,
+        "items": [
+            {
+                "lat": 42,
+                "lng": 1,
+                "confidence": 92,
+                "frp_mw": 40,
+                "satellite": "Terra",
+                "published": "2026-01-02T15:00:00+00:00",
+            }
+        ],
+    },
     "get_run": finished,
     "records": {
         "items": [{"source": "who", "country": "Spain"}],
