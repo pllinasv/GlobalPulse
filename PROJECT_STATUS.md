@@ -14,4 +14,4 @@ The earlier stack remains available at commit `303028d`. Use `git worktree add -
 - [API notes](docs/api.md) describe route compatibility and payload changes.
 - [Local measurements](docs/evaluation.md) cover HTTP load, the internal hop, outages and simulation. The benchmark predates the integration of the additional analytical routes.
 - A hardware comparison still needs an authorized IBM run. Count previous submissions across deployments toward the team limit.
-- Prepare the course report, team contributions and presentation separately.
+- The [course report](report/GlobalPulse.pdf) includes the technical evaluation and contributions. Complete the hours table before submission and prepare the presentation separately.
