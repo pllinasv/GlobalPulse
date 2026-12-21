@@ -25,7 +25,8 @@ import {
   Maximize,
   Minimize,
 } from "lucide-react";
-import { Panel } from "./Panel";
+import { useAccount } from "../Session";
+import { Panel, layoutKey } from "./Panel";
 import CountryHistory from "./CountryHistory";
 import { locationName } from "./geography";
 import BrandMark from "../BrandMark";
@@ -190,37 +191,42 @@ function Clock() {
 }
 
 export default function Preview() {
+  const storage = layoutKey(useAccount().id);
+  const [present, presenting] = useState(false);
+  const [speed, pace] = useState(1);
+  function endShow() {
+    presenting(false);
+    if (document.fullscreenElement) void document.exitFullscreen();
+  }
   const [menu, setMenu] = useState<"panels" | "layers" | "app" | null>(null);
   const [hidden, hide] = useState<Widget[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
-      const ids = JSON.parse(
-        localStorage.getItem("globalpulse:atlas:hidden") || "[]",
-      );
+      const ids = JSON.parse(localStorage.getItem(storage + "hidden") || "[]");
       if (Array.isArray(ids)) hide(widgetIds.filter((id) => ids.includes(id)));
     } catch {
       /* Start with all windows. */
     }
     setReady(true);
-  }, []);
+  }, [storage]);
   useEffect(() => {
     if (ready) {
       try {
-        localStorage.setItem(
-          "globalpulse:atlas:hidden",
-          JSON.stringify(hidden),
-        );
+        localStorage.setItem(storage + "hidden", JSON.stringify(hidden));
       } catch {
         /* Private browsing may disable storage. */
       }
     }
-  }, [hidden, ready]);
+  }, [hidden, ready, storage]);
   const [order, stack] = useState<string[]>([...widgetIds, "feed"]);
   const [layout, resetLayout] = useState(0);
   const [full, fullscreen] = useState(false);
   useEffect(() => {
-    const changed = () => fullscreen(!!document.fullscreenElement);
+    const changed = () => {
+      fullscreen(!!document.fullscreenElement);
+      if (!document.fullscreenElement) presenting(false);
+    };
     const close = (e: PointerEvent) => {
       if (!(e.target as Element).closest(".flyout")) setMenu(null);
     };
@@ -256,7 +262,8 @@ export default function Preview() {
   function arrange() {
     try {
       for (const id of [...widgetIds, "feed"])
-        localStorage.removeItem("globalpulse:atlas:position:" + id);
+        for (const suffix of ["", ":size", ":mini"])
+          localStorage.removeItem(storage + id + suffix);
     } catch {
       /* The default layout also works without storage. */
     }
@@ -341,6 +348,10 @@ export default function Preview() {
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        if (present) {
+          presenting(false);
+          return;
+        }
         if (drawer && !menu) {
           open(false);
           select(null);
@@ -350,7 +361,7 @@ export default function Preview() {
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [drawer, menu]);
+  }, [drawer, menu, present]);
   const dates = useMemo(
     () =>
       Array.from(
@@ -370,9 +381,9 @@ export default function Preview() {
       play(false);
       return;
     }
-    const timer = setTimeout(() => seek(index + 1), 450);
+    const timer = setTimeout(() => seek(index + 1), 900 / speed);
     return () => clearTimeout(timer);
-  }, [index, last, playing]);
+  }, [index, last, playing, speed]);
   const matches = useMemo(
     () =>
       timelineRecords.filter(
@@ -479,7 +490,12 @@ export default function Preview() {
           : "Connected";
 
   return (
-    <main className="nova">
+    <main className="nova" data-present={present}>
+      {present && (
+        <button className="exit-show" onClick={endShow}>
+          Exit presentation · Esc
+        </button>
+      )}
       <section className="sky" aria-label="Interactive atlas">
         <NetworkMap
           focus={focus}
@@ -501,6 +517,19 @@ export default function Preview() {
           </button>
           {menu === "app" && (
             <div className="popover">
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  presenting(true);
+                  if (!document.fullscreenElement)
+                    void document.documentElement
+                      .requestFullscreen?.()
+                      .catch(() => {});
+                }}
+              >
+                <Maximize />
+                Presentation
+              </button>
               <Link href="/dashboard">
                 <LayoutDashboard />
                 Dashboard
@@ -807,6 +836,14 @@ export default function Preview() {
                   }}
                 >
                   {playing ? <Pause /> : <Play />}
+                </button>
+                <button
+                  className="speed"
+                  title="Replay speed"
+                  aria-label="Replay speed"
+                  onClick={() => pace(speed === 4 ? 0.5 : speed * 2)}
+                >
+                  {speed}×
                 </button>
                 <div className="scrubber">
                   <div aria-hidden="true">

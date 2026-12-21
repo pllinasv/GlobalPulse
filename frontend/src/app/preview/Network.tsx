@@ -10,6 +10,8 @@ type RecordLocation = {
   lat?: number;
   lng?: number;
   source: string;
+  published?: string;
+  title?: string;
 };
 type Props = {
   points: Point[];
@@ -223,6 +225,26 @@ const Network = memo(function Network({
       near.places++;
     } else groups.push({ site, total: site.count, places: 1 });
   }
+  const previous = useRef(new Set<string>());
+  const [updates, highlight] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    const next = new Set<string>();
+    const fresh = new Map<string, number>();
+    for (const entry of items) {
+      const key = JSON.stringify([
+        tab,
+        entry.country,
+        entry.title,
+        entry.published,
+        entry.lat,
+        entry.lng,
+      ]);
+      next.add(key);
+      if (!previous.current.has(key)) fresh.set(entry.country, Date.now());
+    }
+    previous.current = next;
+    if (fresh.size) highlight(fresh);
+  }, [items, tab]);
   const labeled = new Set<string>();
   const markers = groups.map(
     ({
@@ -286,6 +308,16 @@ const Network = memo(function Network({
             }
           }}
         >
+          {updates.has(p.country) && (
+            <circle
+              key={updates.get(p.country)}
+              className="update-ring"
+              r={r + 3}
+              stroke={color}
+              fill="none"
+              pointerEvents="none"
+            />
+          )}
           {cluster && (
             <circle
               r={r + 5}
