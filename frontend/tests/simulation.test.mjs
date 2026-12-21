@@ -6,28 +6,31 @@ import {
   demos,
   limit,
   terrain,
+  fictionalTerrain,
 } from "../src/app/simulations/model.ts";
 
 for (const [mode, settings] of Object.entries(defaults)) {
+  const map = mode === "wildfire" ? terrain : fictionalTerrain;
+  const initial = mode === "wildfire" ? 4 : 5;
   test(mode + " repeats exactly and preserves the land population", () => {
     const frames = simulate(mode, settings);
     assert.deepEqual(frames, simulate(mode, settings));
-    const total = terrain.filter((tile) => tile.land).length;
-    assert.equal(frames[0].active, 5);
-    assert.ok(frames[1].active > 5);
+    const total = map.filter((tile) => tile.land).length;
+    assert.equal(frames[0].active, initial);
+    assert.ok(frames[1].active > initial);
     for (const [t, f] of frames.entries()) {
       assert.equal(f.active + f.finished + f.untouched, total);
-      assert.ok(f.cells.every((v, i) => terrain[i].land || v === 0));
+      assert.ok(f.cells.every((v, i) => map[i].land || v === 0));
       if (t) assert.ok(f.finished >= frames[t - 1].finished);
     }
     assert.ok(frames.length === limit + 1 || frames.at(-1).active === 0);
   });
-  test(mode + " with spread blocked ends at the original five cells", () => {
+  test(mode + " with spread blocked ends at the original cells", () => {
     const block =
       mode === "outbreak" ? { "Contact reduction": 100 } : { Suppression: 100 };
     const frames = simulate(mode, { ...settings, ...block });
     assert.equal(frames.length, mode === "outbreak" ? 6 : 4);
-    assert.equal(frames.at(-1).finished, 5);
+    assert.equal(frames.at(-1).finished, initial);
     assert.equal(frames.at(-1).active, 0);
   });
 }
@@ -49,3 +52,16 @@ for (const mode of Object.keys(defaults)) {
     },
   );
 }
+
+test("the Lleida fire starts in the four cells around Seu Vella", () => {
+  const [start] = simulate("wildfire", defaults.wildfire);
+  const ignition = terrain
+    .filter((_, i) => start.cells[i] > 0)
+    .map(({ x, y }) => [x, y]);
+  assert.deepEqual(ignition, [
+    [31, 18],
+    [32, 18],
+    [31, 19],
+    [32, 19],
+  ]);
+});
