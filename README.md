@@ -9,6 +9,12 @@ The app includes a live map and a separate simulation workspace.
 
 The simulator is for education and exploration. Its outputs are hypothetical, depend on simplified assumptions, and are not forecasts or medical advice.
 
+## Infrastructure
+
+[![GlobalPulse services, Docker networks, data sources and persistence](docs/infrastructure.svg)](docs/infrastructure.pdf)
+
+[Print the diagram (PDF)](docs/infrastructure.pdf) · [High-resolution image (PNG)](docs/infrastructure.png) · [Editable diagram (Excalidraw)](docs/infrastructure.excalidraw) · [Vector image (SVG)](docs/infrastructure.svg) · [Service details](docs/platform.md)
+
 ## Data sources
 
 - The classic map at `/classic` uses [OpenStreetMap standard tiles](https://operations.osmfoundation.org/policies/tiles/) through Leaflet. `frontend/public/world-land.svg` is a local fallback generated from [Natural Earth 1:110m land data](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_land.geojson), so geography remains visible if tiles fail to load. Review the tile usage policy before production deployment.
@@ -63,6 +69,36 @@ Open [GlobalPulse](http://localhost:3000). Initial downloads and the MongoDB ele
 - [Design, API examples and demo](docs/platform.md) and [measured load, resilience, gRPC and QAOA results](docs/evaluation.md).
 
 Stop with `docker compose down` to retain the data. The local Compose stack exposes only the web and API ports on loopback. Its isolated replica set has no database credentials. Do not expose it on a public network. Keep the environment file and volumes together when moving this local installation.
+
+## Example API calls
+
+After startup, check service health without signing in.
+
+```sh
+base=http://127.0.0.1:8000/api
+curl -fsS "$base/health"
+```
+
+For authenticated requests, create an account in the web app and run this block in the same terminal. Python 3 prompts for your credentials so the password stays out of shell history. The example uses a temporary cookie file and discards the login response containing tokens.
+
+```sh
+(
+  set -e
+  jar=$(mktemp)
+  trap 'rm -f "$jar"' EXIT
+  printf 'Account email: '
+  read -r email
+  python3 -c 'import getpass,json,sys; print(json.dumps(dict(email=sys.argv[1], password=getpass.getpass())))' "$email" |
+    curl -fsS -c "$jar" -o /dev/null -H 'Content-Type: application/json' --data-binary @- "$base/auth/login"
+
+  curl -fsS -b "$jar" "$base/auth/me"
+  curl -fsS -b "$jar" "$base/analytics/global-summary"
+  curl -fsS -b "$jar" "$base/analytics/trends?country=ESP&start=2020-01-01&end=2025-12-31"
+  curl -fsS -b "$jar" -X POST "$base/auth/logout"
+)
+```
+
+The trends query returns annual counts for Spain from the stored feeds. Results may be empty until the first ingestion finishes. See [administrator examples](docs/platform.md#rest-examples) for ingestion and quantum jobs.
 
 ## Tests
 

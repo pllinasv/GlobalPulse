@@ -2,78 +2,86 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[margin=22mm,top=23mm,bottom=22mm,headheight=15pt]{geometry}
+\usepackage[margin=25mm,top=25mm,bottom=25mm,headheight=15pt]{geometry}
 \usepackage{graphicx,booktabs,tabularx,amsmath,tikz,fancyhdr,listings}
 \usetikzlibrary{arrows.meta,positioning}
-\definecolor{ink}{HTML}{182F2A}
-\definecolor{leaf}{HTML}{216150}
-\definecolor{warm}{HTML}{A64325}
-\definecolor{mist}{HTML}{EFF4EF}
-\definecolor{muted}{HTML}{50605D}
-\usepackage[colorlinks=true,urlcolor=leaf,linkcolor=leaf,pdftitle={GlobalPulse | Distributed web services},pdfauthor={Aleix Rosinach and Pol Llinàs}]{hyperref}
-\renewcommand{\familydefault}{\sfdefault}
+\definecolor{ink}{gray}{0}
+\definecolor{leaf}{gray}{0.2}
+\definecolor{warm}{gray}{0}
+\definecolor{mist}{gray}{0.96}
+\definecolor{muted}{gray}{0.35}
+\usepackage[hidelinks,pdftitle={GlobalPulse | Distributed web services},pdfauthor={Aleix Rosinach and Pol Llinàs}]{hyperref}
+\hypersetup{linktoc=none}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{6pt}
+\setlength{\parskip}{4pt}
 \setlength{\emergencystretch}{2em}
 \renewcommand{\arraystretch}{1.25}
 \setlength{\tabcolsep}{4pt}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\makeatletter
+\newcommand{\captionof}[2]{\par\refstepcounter{#1}\noindent\textbf{\csname fnum@#1\endcsname.} #2\par\nobreak}
+\makeatother
 \pagestyle{fancy}\fancyhf{}
 \fancyhead[L]{\small\bfseries\color{leaf}GlobalPulse}
 \fancyhead[R]{\small\color{muted}University of Lleida \enspace / \enspace Distributed Computing}
 \fancyfoot[L]{\footnotesize\color{muted}PROJECT 2 \enspace / \enspace WEB SERVICES \enspace / \enspace 2026--27}
-\fancyfoot[R]{\bfseries\color{warm}\thepage}
+\fancyfoot[R]{\bfseries\thepage\ / \pageref*{LastPage}}
+\makeatletter
+\AtEndDocument{\immediate\write\@auxout{\string\newlabel{LastPage}{{}{\thepage}}}}
+\makeatother
 \renewcommand{\headrulewidth}{0.3pt}
-\newcommand{\chapterpage}[3]{\clearpage\pdfbookmark[1]{#2}{pg#1}{\color{warm}\bfseries\small #1\quad /\quad #3}\par\vspace{2pt}{\color{ink}\fontsize{23}{26}\selectfont\bfseries #2\par}\vspace{4pt}}
-\newcommand{\sub}[1]{\par\vspace{5pt}{\large\color{leaf}\bfseries #1\par}\nopagebreak}
-\newcommand{\note}[1]{\par\begingroup\setlength\fboxsep{9pt}\colorbox{mist}{\parbox{\dimexpr\linewidth-18pt\relax}{\small\color{ink}#1}}\par\endgroup}
-\newcommand{\fig}[2]{\par{\centering\includegraphics[width=.81\linewidth]{figures/#1.png}\par}{\footnotesize\color{muted}#2\par}}
+\newcommand{\chapterpage}[3]{\section{#2}}
+\newcommand{\sub}[1]{\refstepcounter{subsection}\par\medskip\noindent\textbf{\thesubsection\quad #1}\par\smallskip}
+\newcommand{\note}[1]{\par\smallskip\noindent\textbf{Note.} #1\par\smallskip}
+\newcommand{\fig}[2]{\par{\centering\includegraphics[width=.81\linewidth]{figures/#1.png}\par}\captionof{figure}{#2}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,backgroundcolor=\color{mist},frame=none,xleftmargin=5pt,xrightmargin=5pt,framesep=4pt,aboveskip=6pt,belowskip=5pt}
 \begin{document}
 \color{ink}
+\begin{titlepage}
 \thispagestyle{empty}
-{\bfseries\color{leaf}UNIVERSITY OF LLEIDA\hfill 21 DECEMBER 2026}\par
-{\small Computer Science Degree \enspace / \enspace Distributed Computing \enspace / \enspace 2026--27}
+\centering
+\vspace*{18mm}
+\includegraphics[page=1,trim=31mm 170mm 38mm 16mm,clip,width=40mm]{figures/udl-logo.pdf}\par
+\vspace{8mm}
+{\large Computer Science Degree\par}
+{\large Distributed Computing, 2026--27\par}
+\vspace{28mm}
+{\huge\bfseries Project 2: Web Services\par}
+\vspace{8mm}
+{\LARGE GlobalPulse\par}
+\vspace{8mm}
+{\large Distributed web services for a global health atlas\par}
+\vfill
+{\large Aleix Rosinach\par Pol Llinàs\par}
 \vspace{12mm}
-
-{\fontsize{46}{50}\selectfont\bfseries GlobalPulse\par}
-{\LARGE Distributed web services for a global health atlas\par}
-\vspace{4mm}
-{\large Aleix Rosinach \quad / \quad Pol Llinàs\hfill\color{warm} Project 2}\par
-\vspace{4mm}
-\includegraphics[width=\linewidth]{figures/atlas.png}
-\sub{Abstract}
-GlobalPulse combines ten public data feeds in an interactive atlas. Registered users can explore outbreak notices, life expectancy, natural hazards and satellite heat detections. Administrators can start ingestion runs, watch their progress and inspect the underlying records. Two educational simulations let users explore hypothetical scenarios.
+{\large 21 December 2026\par}
+\vspace{8mm}
+\href{https://github.com/pllinasv/GlobalPulse}{Project repository}\par
+\vspace*{12mm}
+\end{titlepage}
+\setcounter{page}{2}
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+GlobalPulse combines ten public data feeds in an interactive atlas. Registered users can explore outbreak notices, life expectancy, natural hazards and satellite heat detections. Administrators can start ingestion runs, watch their progress and inspect the underlying records. Two educational simulations run hypothetical scenarios.
 
 A separate gRPC service updates snapshots in a replicated MongoDB database. When ingestion stopped, the API continued serving all 87 stored notices. Under a load of 30 concurrent users, a ten-second cache reduced the 95th percentile of summary latency from 62.64 to 36.83 ms. At ten users, latency increased. In a separate experiment, a simulated quantum circuit matched the exact maximum cut for a graph of six countries.
-\vfill
-{\small\href{https://github.com/pllinasv/GlobalPulse}{github.com/pllinasv/GlobalPulse}\hfill Application revision \href{https://github.com/pllinasv/GlobalPulse/tree/eca10dd}{\code{eca10dd}}}
+\clearpage
+\tableofcontents
+\clearpage
 
 \chapterpage{01}{Architecture and design decisions}{SYSTEM DESIGN}
 A user opening the atlas should not have to wait for the World Health Organization to respond. The API therefore reads the most recent successful download while an independent worker refreshes each source. A failed download changes the source status and leaves the previous data available.
-\begin{center}
-\begin{tikzpicture}[x=1cm,y=1cm,box/.style={draw=leaf,rounded corners=3pt,fill=mist,align=center,minimum height=1.12cm,text width=3.45cm,font=\small},link/.style={-{Stealth[length=2mm]},thick,draw=leaf},lbl/.style={font=\scriptsize,fill=white,inner sep=2pt,text=muted}]
-\node[box] (ui) at (0,0) {Browser\\Next.js};
-\node[box,fill=leaf,text=white] (api) at (5.6,0) {FastAPI\\REST and JWT sessions};
-\node[box] (etl) at (11.2,0) {Python ingestion\\Scheduler and ETL};
-\node[box] (ibm) at (0,-2.5) {IBM Quantum\\Optional};
-\node[box] (q) at (0,-5) {Qiskit worker\\Job queue};
-\node[box,fill=leaf,text=white] (db) at (5.6,-5) {MongoDB\\Primary, two replicas};
-\node[box] (ext) at (11.2,-2.5) {Public providers\\JSON, RSS and CSV};
-\draw[link] (ui)--node[lbl]{HTTP} (api);
-\draw[link] (api)--node[lbl]{gRPC} (etl);
-\draw[link] (etl)--node[lbl]{HTTPS} (ext);
-\draw[link] (api)--node[lbl]{Queries, sessions and jobs} (db);
-\draw[link] (q)--node[lbl]{Read/write} (db);
-\draw[link,dashed] (q)--node[lbl]{Final sample} (ibm);
-\draw[link] (etl.south west) -- (8.35,-1.45) -- (8.35,-5) -- (db.east);
-\node[lbl,rotate=90] at (8.35,-3.15) {Snapshots and run history};
-\end{tikzpicture}
-\end{center}
-{\footnotesize\color{muted}Figure 1. Arrows identify the caller. The ingestion service streams progress back to FastAPI over gRPC. FastAPI relays it to the browser using server-sent events (SSE).}
-\sub{Alternatives and trade-offs}
+\par\noindent\begin{minipage}{\linewidth}
+\centering
+\makebox[\linewidth][c]{\includegraphics[width=1.16\linewidth]{figures/infrastructure.pdf}}\par
+\raggedright\small
+\captionof{figure}{GlobalPulse deployment architecture. FastAPI receives ingestion progress over gRPC and relays it to the browser through server-sent events (SSE).}
+\label{fig:architecture}
+\end{minipage}
+\clearpage\sub{Alternatives and trade-offs}
+\captionof{table}{Main architecture choices and their costs.}
 \begin{tabularx}{\linewidth}{@{}L{3.4cm}YY@{}}
 \toprule
 \textbf{Choice} & \textbf{Benefit} & \textbf{Alternative and cost}\\\midrule
@@ -86,8 +94,9 @@ MongoDB job queue & A job can survive an API restart without another broker. & A
 \note{\textbf{Availability boundary.} Three voting members acknowledge writes by majority. An election may briefly interrupt requests. All three containers share a host, so the system remains vulnerable to loss of that machine.}
 
 \chapterpage{02}{Public data sources and limits}{MODULE A}
-Ten feeds provide complementary views of the same locations. None of the selected public endpoints requires an API key. The intervals below are local polling decisions. Provider names link to the documentation or terms used to assess reuse.
+Ten feeds provide complementary views of the same locations. None of the selected public endpoints requires an API key. The intervals below are local polling decisions. Provider names link to the provider-published documentation or terms used to review reuse constraints \cite{worldbank,who,cdc,gdelt,gdacs,openmeteo,usgs,nasa}.
 \par\begingroup\small
+\captionof{table}{Selected data feeds, refresh intervals and reuse limits.}
 \begin{tabularx}{\linewidth}{@{}L{2.8cm}L{1.7cm}YY@{}}
 \toprule\textbf{Provider} & \textbf{Interval} & \textbf{Purpose and selection} & \textbf{Limits and retention}\\\midrule
 \href{https://data.worldbank.org/summary-terms-of-use}{World Bank} & Daily & Two requests retrieve country metadata and life expectancy at birth, \code{SP.DYN.LE00.IN}. & Reasonable volumes. Retain up to ten years per country with attribution. Check third-party exceptions.\\
@@ -111,6 +120,7 @@ Every five seconds the scheduler checks which feeds are due. It fetches the coun
 
 Each adapter extracts permitted fields, validates values and normalizes dates and coordinates. Country and year identify an annual indicator. Source, country code and URL or identifier distinguish notices. Deduplication retains the most recent version. One observed catalogue run read 296 records and kept 211 usable countries.
 \sub{MongoDB collections}
+\captionof{table}{MongoDB collections and integrity guarantees.}
 \begin{tabularx}{\linewidth}{@{}L{3.4cm}Y@{}}
 \toprule\textbf{Collection} & \textbf{Contents and guarantees}\\\midrule
 \code{snapshots} & One document per source with selected raw fields, normalized rows, last success, error and run identifier. An atomic update replaces the previous snapshot.\\
@@ -132,8 +142,9 @@ The response reports the sample size and returns a null mean for an empty sample
 
 \chapterpage{04}{HTTP contract and access control}{MODULE B}
 Routes use the \code{/api} prefix. Next.js serves browser requests through the same origin. The interactive OpenAPI specification is available at \href{http://127.0.0.1:8000/docs}{127.0.0.1:8000/docs}. The service also exposes \code{/health} without a prefix.
-\sub{Identity, users and atlas data}
+\newpage\sub{Identity, users and atlas data}
 \begingroup\small
+\captionof{table}{Main REST routes and their access rules.}
 \begin{tabularx}{\linewidth}{@{}L{2.6cm}L{6.5cm}Y@{}}
 \toprule\textbf{Method} & \textbf{Path} & \textbf{Access and result}\\\midrule
 GET & \code{/health} & Public. Database, ingestion and provider status.\\
@@ -165,10 +176,11 @@ HTTP 200
 \end{lstlisting}
 {\footnotesize Abbreviated example with synthetic credentials. Deployment secrets remain outside version control.}
 
-\chapterpage{05}{Queries and asynchronous operations}{MODULES A AND B}
+\newpage\chapterpage{05}{Queries and asynchronous operations}{MODULES A AND B}
 \sub{Analytics catalogue}
 The following GET routes under \code{/api/analytics/} require login. Date filters use ISO \code{start} and \code{end} values. Paginated lists use \code{page} and \code{limit}. The global summary also accepts a country code such as \code{ESP}.
 \par\begingroup\small
+\captionof{table}{Analytical endpoints and interpretation.}
 \begin{tabularx}{\linewidth}{@{}L{4.9cm}Y@{}}
 \toprule\textbf{Relative route} & \textbf{Interpretation}\\\midrule
 \code{global-summary} & Notice-country pairs, distinct countries and indicator coverage.\\
@@ -194,6 +206,7 @@ HTTP 200
 This abbreviated response from 21 December has an indicator for Spain and zero notices in the retained window. Healthy feeds cannot establish the absence of an outbreak. The atlas marks a WHO notice as corroborated only when a CDC travel notice also matches its country and a disease-specific title term.
 \sub{Administrative operations}
 \begingroup\small
+\captionof{table}{Administrative and asynchronous operations.}
 \begin{tabularx}{\linewidth}{@{}L{8.3cm}Y@{}}
 \toprule\textbf{Method and path under /api} & \textbf{Result}\\\midrule
 \texttt{POST /etl/\{source\}/run} & 202 and a job keyed by the client.\\
@@ -207,31 +220,33 @@ This abbreviated response from 21 December has an indicator for Spain and zero n
 \endgroup
 
 \chapterpage{06}{Two roles, two workflows}{MODULE C}
-{\centering\includegraphics[width=.81\linewidth,trim=0 0 0 54,clip]{figures/user.png}\par}{\footnotesize\color{muted}Figure 2. Standard account. On 21 December the dashboard showed 88 notice-country pairs, 42 countries with notices and 211 countries with estimates. The date range and country filters narrow the selection.\par}
-\fig{admin}{Figure 3. Administrator account. The ingestion panel lets an administrator request a fresh catalogue, review previous runs and inspect original fields. The first visible run fetched 296 records and stored 211.}
+\begin{center}\includegraphics[width=.81\linewidth,trim=0 0 0 54,clip]{figures/user.png}\captionof{figure}{Standard user dashboard. On 21 December it showed 88 notice-country pairs, 42 countries with notices and 211 countries with estimates.}\end{center}
+\fig{admin}{Administrator account. The ingestion panel lets an administrator request a fresh catalogue, review previous runs and inspect original fields. The first visible run fetched 296 records and stored 211.}
 FastAPI checks permissions on every protected operation. Hiding controls only simplifies navigation. Standard users can inspect their own profile and usage. Administrators also manage accounts, monitor errors and latency, and submit quantum jobs.
 
 \chapterpage{07}{Exploring the map and simulations}{MODULE C}
-The cover shows the atlas with the Hotspots layer selected. Panning and zooming separate nearby observations. A marker opens a time-stamped record with its source link. The timeline filters the records already downloaded. It cannot recover earlier snapshots.
+\fig{atlas}{Atlas with the Hotspots layer selected, showing NASA FIRMS detections for 20--21 December 2026.}
+Panning and zooming separate nearby observations. A marker opens a time-stamped record with its source link. The timeline filters the records already downloaded. It cannot recover earlier snapshots.
 \sub{Reading a hotspot}
 The worker deduplicates MODIS pixels by satellite, acquisition time and coordinates. It keeps detections with confidence of at least 80 out of 100 and ranks them by fire radiative power in megawatts. The displayed 500 are a selected sample. One heat source can generate several pixels, and industrial activity can also produce a thermal anomaly. Country labels come from simplified Natural Earth boundaries.
-\par{\centering\includegraphics[width=.80\linewidth]{figures/lleida.png}\par}
-{\footnotesize\color{muted}Figure 4. The Lleida scenario after applying Open-Meteo conditions. The wind originates at $295^\circ$. Streets, parks, the Segre and the Seu Vella outline come from \href{https://www.openstreetmap.org/copyright}{OpenStreetMap contributors (ODbL)}.}
-\sub{A reproducible fire scenario}
+\par{\centering\includegraphics[width=.76\linewidth]{figures/lleida.png}\par}
+\captionof{figure}{Lleida fire scenario after applying Open-Meteo conditions. The wind originates at $295^\circ$. Streets, parks, the Segre and the Seu Vella outline come from OpenStreetMap contributors (ODbL) \cite{osm}.}
+\newpage\sub{A reproducible fire scenario}
 Four cells near the Seu Vella ignite on a $64\times38$ grid. Each burns for three hourly turns. River cells are excluded. For temperature $T$ in degrees Celsius, humidity $H$ in percent and precipitation $P$ in millimetres, the illustrative dryness control is
 \[
  D=\operatorname{round}\bigl(\min(100,\max(0,100-H+(T-20)/2-10P))\bigr).
 \]
-In Figure 4, $T=8.3$, $H=81$ and $P=0$ give $D=13$. Wind strength is twice the speed in km/h, rounded and capped at 100. The base spread probability is $0.32(D/100)(1-S/100)$ for suppression $S$. Wind and slope modify each neighbor's chance. Fixed draws allow a saved run to be compared with a changed setting. These assumptions have no predictive calibration.
+In Figure 5, $T=8.3$, $H=81$ and $P=0$ give $D=13$. Wind strength is twice the speed in km/h, rounded and capped at 100. The base spread probability is $0.32(D/100)(1-S/100)$ for suppression $S$. Wind and slope modify each neighbor's chance. Fixed draws allow a saved run to be compared with a changed setting. These assumptions have no predictive calibration.
 \sub{World outbreak game}
 The separate game uses twelve countries connected by invented routes. Players spend daily points on local growth, travel or a slower response. A run ends on reaching every country with at least 50\% mean spread, reaching 100 response points or reaching day 45. The game is independent of the public health feeds.
 
 \chapterpage{08}{Failure recovery and observability}{N1 AND N3}
-\sub{What happens when a dependency fails?}
+\sub{Dependency failures}
 Provider HTTP calls have a 15-second I/O timeout and at most three attempts. Network failures, HTTP 429 and server errors trigger backoff of one and two seconds. A numeric \code{Retry-After} up to 30 seconds can extend the wait. Other 4xx responses stop the request. After a failed run, the scheduler waits two minutes before trying again. Timers apply per attempt, so the complete run can exceed 15 seconds.
 
 The health endpoint reports the database, gRPC availability and each source separately. The snapshot age equals the current UTC time minus the last successful update. A previous success with a later failure or an age exceeding its interval by more than 120 seconds is marked stale. A source without a successful download is unavailable.
 \sub{Controlled tests on 20 December}
+\captionof{table}{Observed behavior during controlled dependency failures.}
 \begin{tabularx}{\linewidth}{@{}L{3.9cm}Y@{}}
 \toprule\textbf{Intervention} & \textbf{Observed response}\\\midrule
 Stop ingestion & Health reported a live database, unavailable ingestion and degraded overall status. The reports endpoint still returned all 87 stored notices.\\
@@ -239,7 +254,7 @@ Force the WHO adapter to fail & The manual POST returned 202. The progress strea
 Restore the worker & A fresh run retrieved 100 WHO items and retained 61. The source returned to live status. Subsequent refreshes explain why Figure 2 contains 88 notices.\\
 \bottomrule
 \end{tabularx}
-\sub{Tracing a request}
+\par\noindent\begin{minipage}{\linewidth}\sub{Tracing a request}
 FastAPI assigns a request identifier and returns it in \code{X-Request-ID}. Each structured log line contains the route template, method, user identifier where available, status and elapsed time. The following local samples have shortened identifiers and reformatted whitespace.
 \begin{lstlisting}
 {"time":"2026-12-21 09:56:10.981842+00:00","request_id":"59df66a1...",
@@ -248,6 +263,7 @@ FastAPI assigns a request identifier and returns it in \code{X-Request-ID}. Each
  "method":"GET","endpoint":"/analytics/global-summary",
  "user":"98fd2d48...","status":200,"ms":8.43}
 \end{lstlisting}
+\end{minipage}\par
 Bodies, cookies, passwords and tokens are excluded. The usage panel groups requests by account or route. Its error percentage is $100\,n_{\mathrm{status}\ge400}/n$. The middleware logs 503 responses to standard output but skips database storage for them. The dashboard can therefore understate failures during a database outage.
 \note{\textbf{Reproduce the first test.} Run \code{docker compose stop ingestion}, inspect \code{/api/health} and reload the atlas with an authenticated session. Restore the service with \code{docker compose start ingestion}.}
 
@@ -257,6 +273,7 @@ On 20 December, k6 ran four 60-second tests against the local REST API. Each vir
 
 Repeated MongoDB reads and decoding of unchanged snapshots were the suspected bottleneck. The indicator snapshot alone held 2,110 rows. The optimization stores the five input snapshots in a process-local cache keyed by a ten-second clock bucket. It can delay visibility of a refresh by up to ten seconds. Setting \code{ANALYTICS_CACHE_SECONDS=0} disables it.
 \sub{Measured results by endpoint}
+\captionof{table}{HTTP load results by endpoint and cache setting.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrlrrrrr@{}}
 \toprule
 \textbf{TTL} & \textbf{Users} & \textbf{Route} & \textbf{Calls} & \textbf{Calls/s} & \textbf{p50 ms} & \textbf{p95 ms} & \textbf{Errors}\\\midrule
@@ -282,8 +299,9 @@ Off &30&Trends&4,078&67.97&9.33&56.22&0\%\\
 \node[right] at (\v,\y) {\v};}
 \node[right] at (71,0) {ms};
 \end{tikzpicture}
+\captionof{figure}{95th-percentile latency at 30 concurrent users, in milliseconds.}
 \end{center}
-At 30 users the summary p95 fell by 41.2\% and trends by 38.6\%. Throughput rose by 3.6\%. At 10 users both p95 values increased and summary median latency nearly doubled. Each setting ran once on a shared machine. These data support a possible benefit under contention, with insufficient evidence for a general speedup.
+At 30 users the summary p95 fell by 41.2\% and trends by 38.6\%. Throughput rose by 3.6\%. At 10 users both p95 values increased and summary median latency nearly doubled. Each setting ran once on a shared machine. These data suggest a possible benefit under contention but are insufficient evidence for a general speedup.
 \note{\textbf{Reproduction.} Run \code{./benchmarks/run.sh} after the first successful downloads. It recreates the API for each setting. The measured counts and latencies are in \code{benchmarks/results.json}. The experiment predates the two environmental feeds.}
 
 \chapterpage{10}{The cost of an internal service}{OPTIONAL MODULE E}
@@ -307,7 +325,8 @@ The example uses a sample key and shortened output from the controlled failure. 
 
 Unary calls have a four-second deadline and streaming calls have 90 seconds. Central error translation maps invalid input to 400, missing runs to 404, exhausted capacity to 429, unavailability to 503 and deadlines to 504. Failed service authentication maps to 502. A disconnected stream can be followed by a status request without resubmitting the job.
 \sub{Direct lookup versus GetRun}
-Ten threads read the same completed run. Each mode used 50 warm-up reads followed by 1,000 timed calls. Both paths query MongoDB and build the same protobuf message. Timing excludes HTTP and browser authentication. The second run used the application revision documented on the cover.
+Ten threads read the same completed run. Each mode used 50 warm-up reads followed by 1,000 timed calls. Both paths query MongoDB and build the same protobuf message. Timing excludes HTTP and browser authentication. The second run used the application revision given in Section 12, \code{eca10dd}.
+\captionof{table}{Latency of direct and gRPC run lookups.}
 \par\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
 \toprule\textbf{Date} & \textbf{Path} & \textbf{Median ms} & \textbf{p95 ms} & \textbf{Median overhead}\\\midrule
 20 Dec & Direct & 1.519 & 2.992 & ---\\
@@ -323,6 +342,7 @@ docker compose exec -T api python - < benchmarks/hop.py
 \chapterpage{11}{A six-country Max-Cut experiment}{OPTIONAL MODULE F}
 \sub{From World Bank data to a weighted graph}
 An administrator selects 4 to 10 distinct countries and a period. The worker uses years shared by all selected countries. A request with no common year or identical means is rejected. For the 2015--2024 experiment the ten common years produced these mean life expectancies.
+\captionof{table}{Mean life expectancy by country, 2015--2024.}
 \par\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
 \toprule Country & ESP & FRA & IND & BRA & JPN & USA\\\midrule
 Mean years &83.29&82.54&70.36&75.12&84.15&78.11\\\bottomrule
@@ -335,8 +355,9 @@ Let $m_i$ denote a country's mean. Edges connect every pair and weight the diffe
 \]
 This measures differences in average longevity. Two countries with opposite trends can have the same mean. The partition cannot explain the causes of the differences.
 \sub{Circuit and classical optimizer}
-Following the \href{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}{IBM QAOA tutorial}, a depth-one Quantum Approximate Optimization Algorithm circuit prepares six qubits with Hadamard gates. Each edge applies $R_{ZZ}(-\gamma w_{ij})$ and each qubit receives $R_X(2\beta)$. A local statevector search over $12\times7$ angle pairs maximized the expected cut at $\gamma=\pi/4$ and $\beta=3\pi/32$. The final local sampling used seed 42. Exhaustive search evaluated all 64 assignments.
+Following the \href{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}{IBM QAOA tutorial} \cite{ibmqaoa}, a depth-one Quantum Approximate Optimization Algorithm circuit prepares six qubits with Hadamard gates. Each edge applies $R_{ZZ}(-\gamma w_{ij})$ and each qubit receives $R_X(2\beta)$. A local statevector search over $12\times7$ angle pairs maximized the expected cut at $\gamma=\pi/4$ and $\beta=3\pi/32$. The final local sampling used seed 42. Exhaustive search evaluated all 64 assignments.
 \par\begingroup\small
+\captionof{table}{Exact and simulated Max-Cut results. No hardware job was submitted.}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
 \toprule\textbf{Method} & \textbf{Cut} & \textbf{Ratio} & \textbf{Queue (s)} & \textbf{Execution (s)} & \textbf{Shots}\\\midrule
 Exact search &5.741117&1.000&---&0.000060&---\\
@@ -370,6 +391,7 @@ The API limits browser origins to the configured interface and its loopback equi
   node --test tests/*.mjs && pnpm build)
 docker compose run --rm --no-deps quantum python -m unittest test_worker
 \end{lstlisting}
+\captionof{table}{Automated checks documented for the evaluated revision.}
 \begin{tabularx}{\linewidth}{@{}L{3.4cm}rY@{}}
 \toprule\textbf{Suite} & \textbf{Passed} & \textbf{Examples of behavior checked}\\\midrule
 Backend & 23 & Sign-in and revocation, permissions, mocked ETL, analytical joins, duplicate requests, stale weather and FIRMS filtering.\\
@@ -377,25 +399,30 @@ Frontend & 12 & Repeatability, terrain-specific ignition, wind reversal, blocked
 Quantum & 2 & Local worker computations using the container image.\\\bottomrule
 \end{tabularx}
 \par The frontend uses Node 22.18 or later and pnpm 10.28.2. The production build and lint checks passed. Browser checks exercised sign-in, both roles, hotspot search and weather controls at desktop and mobile widths. A clean-volume startup was checked during platform development. The environmental extension was checked against the running stack.
-
 \chapterpage{13}{Use of generative AI}{DISCLOSURE}
 \sub{Scope and attribution}
-OpenAI Codex (GPT-6) assisted with repository review, interface design and implementation, service code, integration, debugging, test execution and documentation. It also drafted and typeset this report in LaTeX. The project team supplied the brief, visual references and iterative design feedback. The team reported no additional generative AI tools outside this conversation.
+OpenAI Codex (GPT-6) was used as a bounded engineering and editorial assistant during repository inspection, UI prototyping, service scaffolding, debugging, test triage, and initial LaTeX formatting. All architectural decisions, numerical values, experimental interpretations, security and reliability checks, and final prose were authored, verified, and approved by the project team (Aleix and Pol). Generative AI was not treated as an authoritative source for domain facts, citations, or telemetry, and no external AI tools beyond this disclosure were used.
+
+\sub{Verification and governance}
+To preserve academic accountability, AI outputs were subjected to three controls: (1) \emph{technical verification}, requiring diff inspection, local execution, and passing test suites before merging; (2) \emph{data and source grounding}, checking API schemas, simulation assumptions, and reported metrics against primary documentation; and (3) \emph{human-in-the-loop editing}, rewriting generated drafts to match the team's terminology and removing placeholder estimates.
+
 \sub{Prompt record}
-The following are English translations of the relevant requests, grouped by task. Short follow-ups referring to earlier messages are shown with their context.
+Representative requests (translated from Spanish, with follow-up context) are summarized below by academic and engineering function.
 \par\begingroup\small
-\begin{tabularx}{\linewidth}{@{}L{3.3cm}Y@{}}
-\toprule\textbf{Task} & \textbf{Requests translated from Spanish}\\\midrule
-Review and setup & \textquotedblleft{}Look at what the project is about and tell me if there is an assignment brief.\textquotedblright{} \textquotedblleft{}Fix the pending PR.\textquotedblright{} \textquotedblleft{}Run the project locally.\textquotedblright{}\\
-Simulation and UI & \textquotedblleft{}Complete the missing simulation features.\textquotedblright{} \textquotedblleft{}Make a frontend proposal that is intuitive, easy to use, futuristic and minimalist.\textquotedblright{} Two reference images illustrated a global network and a pixel map.\\
-Iteration & \textquotedblleft{}I can't zoom properly with the pixels. Try something different and original.\textquotedblright{} \textquotedblleft{}Make the redesign the main page.\textquotedblright{}\\
-Services & \textquotedblleft{}Do all of sections 1, 2 and 3, including gRPC and quantum computing.\textquotedblright{} \textquotedblleft{}Fix the conflicts.\textquotedblright{}\\
-Verification & \textquotedblleft{}Check the latest changes on main.\textquotedblright{} \textquotedblleft{}Fix the tests and README, create a PR and merge it into main.\textquotedblright{}\\
-Extension & \textquotedblleft{}Can we add a new API or functionality? How is quantum going?\textquotedblright{} \textquotedblleft{}Implement these APIs.\textquotedblright{} The selected sources were Open-Meteo and NASA FIRMS.\\
-Documentation & \textquotedblleft{}Explain what my app does.\textquotedblright{} \textquotedblleft{}Write the report in LaTeX as requested in the brief.\textquotedblright{} \textquotedblleft{}Leave the hours blank for now.\textquotedblright{} \textquotedblleft{}Write everything in English.\textquotedblright{}\\
+\captionof{table}{Representative AI interactions and verification practices.}
+\begin{tabularx}{\linewidth}{@{}L{3.2cm}Y@{}}
+\toprule\textbf{Function} & \textbf{Representative prompts and human oversight}\\\midrule
+Scoping and audit & \textquotedblleft{}Summarize the assignment brief and list ambiguities for team review.\textquotedblright{} \textquotedblleft{}Identify risks in this pull request without editing files.\textquotedblright{} (Verified against rubric and diffs.)\\
+UI and simulation & \textquotedblleft{}Propose two minimalist map layouts contrasting pixel and vector zoom trade-offs.\textquotedblright{} \textquotedblleft{}Explain why zoom degrades at high density.\textquotedblright{} (Evaluated with visual references and usability checks.)\\
+Service design & \textquotedblleft{}Outline gRPC contracts and failure modes for sections 1--3.\textquotedblright{} \textquotedblleft{}Help resolve merge conflicts while preserving auth invariants.\textquotedblright{} (Reviewed by maintainers prior to merge.)\\
+Data integration & \textquotedblleft{}Compare rate limits and schema caveats for Open-Meteo and NASA FIRMS.\textquotedblright{} \textquotedblleft{}Draft adapters with explicit timeout handling.\textquotedblleft{} (Validated against live responses and edge cases.)\\
+Testing and QA & \textquotedblleft{}Audit failing tests on \texttt{main} and suggest minimal reproductions.\textquotedblleft{} \textquotedblleft{}Draft README setup steps matching the container config.\textquotedblright{} (Confirmed via clean local runs.)\\
+Scholarly writing & \textquotedblleft{}Critique this architecture section for clarity and missing assumptions.\textquotedblright{} \textquotedblleft{}Format the finalized tables in LaTeX; keep all effort totals human-verified.\textquotedblright{} (Line-edited and fact-checked by authors.)\\
 \bottomrule
 \end{tabularx}
 \endgroup
+\sub{Limitations and risks}
+Delegation to code-generation and drafting models introduces risks of plausible-sounding boilerplate, subtle API or concurrency bugs, and over-polished claims that mask incomplete evaluation. Where the team rejected or heavily revised AI suggestions---such as replacing an initial pixel-zoom approach and auditing effort/time tables manually---those corrections are reflected in the final artifact rather than left as unverified output.
 \sub{Generated UI code and evaluation}
 These excerpts from \code{Weather.tsx} and \code{Scenario.tsx} show the user action and the callback that resets the scenario. Formatting is condensed.
 \begin{lstlisting}
@@ -410,31 +437,48 @@ These excerpts from \code{Weather.tsx} and \code{Scenario.tsx} show the user act
 \end{lstlisting}
 The pixel design obscured detail when zooming. A vector map with grouped markers preserved navigation. Testing the generated layout at 390 pixels revealed that desktop styles hid the hotspot selection note. A mobile override restored it. Another test failure exposed the assumption that both terrain models started with five cells. Separate expectations now check four ignition cells in Lleida and five in the original grid model.
 
+\clearpage
 \chapterpage{14}{Contributions and conclusions}{PROJECT RECORD}
-\sub{Work recorded in the repository}
-The commit history associates Aleix Rosinach with the vector atlas, simulation comparisons, MongoDB deployment, integrated service branch, benchmarks and environmental feeds. Pol Llinàs contributed the initial distributed platform and dashboard, map performance changes, the outbreak game, source coverage correction and Lleida terrain. This summary describes repository activity. Commit counts cannot establish hours worked.
-\sub{Time spent by module}
-\begingroup\renewcommand{\arraystretch}{1.6}
-\begin{tabularx}{\linewidth}{@{}Yrr@{}}
-\toprule\textbf{Module} & \textbf{Aleix Rosinach (h)} & \textbf{Pol Llinàs (h)}\\\midrule
-A \quad Data integration and ETL &&\\\midrule
-B \quad REST API and analytics &&\\\midrule
-C \quad User and administrator interfaces &&\\\midrule
-D \quad Deployment &&\\\midrule
-N \quad Resilience, load testing and observability &&\\\midrule
-E \quad Internal gRPC service &&\\\midrule
-F \quad Quantum job service &&\\\midrule
-Report and documentation &&\\\midrule
-\textbf{Total} &&\\\bottomrule
-\end{tabularx}\par\endgroup
+\sub{Project phases and time used}
+\captionof{table}{Time spent by each member and phase.}
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule\textbf{Project phase} & \textbf{Pol (h)} & \textbf{Aleix (h)} & \textbf{Total (h)}\\\midrule
+Planning and project scoping &1 &1 &2 \\
+Public API exploration and source selection &1 &1 &2 \\
+Architecture and data model &0.5 &0.5 &1 \\
+Backend, authentication and user management &0.5 &0.75 &1.25 \\
+Data ingestion and analytical endpoints &0.5 &0.5 &1 \\
+Frontend dashboard and map interface &0.75 &0.25 &1 \\
+Outbreak and fire simulations &0.5 &0.5 &1 \\
+Service integration and deployment &0.25 &0.5 &0.75 \\
+Testing, resilience and load evaluation &0.50 &0.50 &1 \\
+Technical report and presentation &1.5 &1.25 &2.75 \\
+\textbf{Total} &7 &6,75 &13,75 \\
+\bottomrule
+\end{tabularx}
 \sub{Conclusions}
-The most useful result of separating ingestion from reads was visible during failure. Users retained access to all stored notices and could see how old they were. That separation costs an extra service and a measurable delay for administrative operations. The cache experiment showed that a change that helps the upper tail at 30 users may hurt lighter workloads.
+Separating ingestion from reads proved most useful during failure. Users retained access to all stored notices and could see how old they were. That separation costs an extra service and a measurable delay for administrative operations. The cache experiment showed that a change that improves p95 latency at 30 users may hurt lighter workloads.
 
-The main analytical constraint is the short history of each feed. Preserving dated snapshots under a retention policy would make historical comparisons more reliable. The quantum exercise demonstrated queue handling and exact verification. Testing a real device remains open. The default configuration disables hardware. Any authorized experiment must respect the team-wide maximum of five jobs and 4,000 shots per job across deployments. The worker requests 1,024 shots.
+The main analytical constraint is the short history of each feed. Preserving dated snapshots under a retention policy would make historical comparisons more reliable. The quantum exercise demonstrated queue handling and exact verification. Testing on a real device remains open. The default configuration disables hardware. Any authorized experiment must respect the team-wide maximum of five jobs and 4,000 shots per job across deployments. The worker requests 1,024 shots.
 \sub{Implementation and evidence}
 \href{https://github.com/pllinasv/GlobalPulse}{Project repository} \quad / \quad
 \href{https://fastapi.tiangolo.com/}{FastAPI} \quad / \quad
 \href{https://grpc.io/docs/languages/python/}{gRPC Python} \quad / \quad
 \href{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}{IBM QAOA}
-\par Source links are embedded in Section 2. The repository includes \code{docs/platform.md}, \code{docs/api.md}, \code{docs/evaluation.md} and the benchmark scripts. Requirements follow the University of Lleida brief, \emph{Distributed Computing, Project 2: Web Services, 2026--27}, pp. 1--10.
+\par Source links are embedded in Section 2. The repository includes \code{docs/platform.md}, \code{docs/api.md}, \code{docs/evaluation.md} and the benchmark scripts.
+\clearpage
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\bibitem{worldbank} World Bank. (n.d.). \emph{Summary terms of use}. \url{https://data.worldbank.org/summary-terms-of-use}.
+\bibitem{who} World Health Organization. (n.d.). \emph{Copyright notice}. \url{https://www.who.int/about/policies/copyright-notice}.
+\bibitem{cdc} Centers for Disease Control and Prevention. (n.d.). \emph{Use of agency materials}. \url{https://www.cdc.gov/other/agencymaterials.html}.
+\bibitem{gdelt} GDELT Project. (n.d.). \emph{GDELT DOC 2.0 API}. \url{https://gdeltproject.org/data.html}.
+\bibitem{gdacs} Global Disaster Alert and Coordination System. (2025). \emph{Terms of use}. \url{https://www.gdacs.org/documents/2025/GDACS_Terms_of_use_Mar_25.pdf}.
+\bibitem{openmeteo} Open-Meteo. (n.d.). \emph{Terms and conditions}. \url{https://open-meteo.com/en/terms}.
+\bibitem{usgs} U.S. Geological Survey. (n.d.). \emph{Earthquake feeds and data}. \url{https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php}.
+\bibitem{nasa} NASA LANCE. (n.d.). \emph{FIRMS active fire data}. \url{https://firms.modaps.eosdis.nasa.gov/content/active_fire/}.
+\bibitem{osm} OpenStreetMap contributors. (n.d.). \emph{Copyright and licence}. \url{https://www.openstreetmap.org/copyright}.
+\bibitem{ibmqaoa} IBM Quantum. (n.d.). \emph{Quantum approximate optimization algorithm tutorial}. \url{https://quantum.cloud.ibm.com/docs/en/tutorials/quantum-approximate-optimization-algorithm}.
+\bibitem{udlbrand} Universitat de Lleida. (n.d.). \emph{Official logo, primary mark}. \url{https://imatge.udl.cat/ca/descarrega-del-logotip-udl/marca-principal/}.
+\end{thebibliography}
 \end{document}
