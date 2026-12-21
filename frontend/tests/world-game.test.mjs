@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { advance, cost, newGame, places } from "../src/app/simulations/world-game.ts";
+import { forecast, advance, cost, newGame, places } from "../src/app/simulations/world-game.ts";
 
 function play(origin, policy) {
   let game = newGame(origin);
@@ -36,3 +36,19 @@ test("a move cannot spend points that the player does not have", () => {
   assert.throws(() => advance(game, "routes"), RangeError);
   assert.equal(advance(game, "save").day, 1);
 });
+
+test("closed borders block both directions and care reduces fictional growth",()=>{
+ const game=newGame("ESP")
+ const policy={closed:["ESP"],care:["ESP"]}
+ const restricted=advance(game,"save",policy)
+ assert.ok(restricted.spread.ESP<advance(game,"save").spread.ESP)
+ assert.ok(restricted.flows.every(f=>f.from!=="ESP"&&f.to!=="ESP"))
+ assert.deepEqual(game,newGame("ESP"))
+})
+test("scenario comparison does not change the live game",()=>{
+ const game=newGame("ESP")
+ const result=forecast(game,{closed:["ESP"],care:[]},14)
+ assert.equal(result.at(-1).reached,1)
+ assert.equal(game.day,0)
+ assert.deepEqual(result,forecast(game,{closed:["ESP"],care:[]},14))
+})

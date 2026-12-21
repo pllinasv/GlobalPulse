@@ -153,7 +153,11 @@
   margin: 12px 0;
 }
 .transport > div {
+  flex-wrap: wrap;
   justify-content: flex-start;
+}
+.transport select {
+  flex-shrink: 0;
 }
 .transport span,
 .transport select {
@@ -329,6 +333,7 @@
   justify-content: space-between;
 }
 .lab .demo-controls label {
+  min-width: 0;
   margin: 0;
 }
 .lab .demo-info {

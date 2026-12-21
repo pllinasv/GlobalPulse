@@ -1,8 +1,18 @@
 "use client";
-import { GripVertical, X } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from "react";
+import { GripVertical, X, Minus, Plus, MoveDiagonal2 } from "lucide-react";
+import {
+  useCallback,
+  useState,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 
+export function layoutKey(user: string) {
+  return "globalpulse:atlas:" + user + ":";
+}
 type Props = {
+  prefix: string;
   id: string;
   title: string;
   children: ReactNode;
@@ -11,7 +21,15 @@ type Props = {
   raise: () => void;
 };
 
-export function Panel({ id, title, children, onClose, front, raise }: Props) {
+export function Panel({
+  prefix,
+  id,
+  title,
+  children,
+  onClose,
+  front,
+  raise,
+}: Props) {
   const box = useRef<HTMLElement>(null);
   const drag = useRef<{
     id: number;
@@ -19,7 +37,43 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
     y: number;
     moved: boolean;
   } | null>(null);
-  const storage = "globalpulse:atlas:position:" + id;
+  const storage = prefix + id;
+  const [mini, collapse] = useState(false);
+  const [size, resize] = useState<number[]>([]);
+  const horizontal = id === "search" || id === "time";
+  const resizing = useRef<number[] | null>(null);
+  function save(key: string, value: unknown) {
+    try {
+      localStorage.setItem(storage + key, JSON.stringify(value));
+    } catch {}
+  }
+  function minimize(next: boolean) {
+    collapse(next);
+    save(":mini", next);
+  }
+  function setSize(w: number, h: number) {
+    const r = box.current!.getBoundingClientRect();
+    const dims = [
+      Math.max(230, Math.min(innerWidth - r.left, w)),
+      Math.max(130, Math.min(innerHeight - r.top, h)),
+    ];
+    resize(dims);
+    save(":size", dims);
+  }
+  useLayoutEffect(() => {
+    try {
+      const dims = JSON.parse(localStorage.getItem(storage + ":size") || "[]");
+      if (
+        Array.isArray(dims) &&
+        dims.length === 2 &&
+        dims.every(Number.isFinite)
+      )
+        resize(dims);
+      collapse(
+        id !== "feed" && localStorage.getItem(storage + ":mini") === "true",
+      );
+    } catch {}
+  }, [storage, id]);
 
   const move = useCallback(
     (x: number, y: number, save: boolean) => {
@@ -61,7 +115,7 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
     const node = box.current!;
     const parent = node.parentElement!;
     const restore = () => {
-      if (drag.current) return;
+      if (drag.current || resizing.current) return;
       try {
         const pos = JSON.parse(localStorage.getItem(storage) || "null");
         if (
@@ -97,7 +151,15 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
       ref={box}
       aria-label={title}
       className={"panel panel-" + id}
-      style={{ zIndex: front }}
+      data-mini={mini}
+      style={{
+        zIndex: front,
+        width: mini ? 190 : size[0],
+        height: mini ? 44 : horizontal ? undefined : size[1],
+      }}
+      onDoubleClick={(e) => {
+        if ((e.target as Element).closest(".handle")) minimize(!mini);
+      }}
       onPointerDownCapture={raise}
       onFocusCapture={raise}
     >
@@ -149,6 +211,13 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
           <span>{title}</span>
         </button>
         <button
+          className="fold"
+          aria-label={(mini ? "Restore " : "Minimize ") + title}
+          onClick={() => minimize(!mini)}
+        >
+          {mini ? <Plus /> : <Minus />}
+        </button>
+        <button
           className="panel-close"
           aria-label={"Close " + title}
           onClick={onClose}
@@ -157,6 +226,44 @@ export function Panel({ id, title, children, onClose, front, raise }: Props) {
         </button>
       </div>
       {children}
+      {!mini && (
+        <button
+          className="resize-panel"
+          title="Drag or use arrow keys to resize"
+          aria-label={"Resize " + title}
+          onKeyDown={(e) => {
+            if (!e.key.startsWith("Arrow")) return;
+            e.preventDefault();
+            const r = box.current!.getBoundingClientRect();
+            setSize(
+              r.width +
+                (e.key === "ArrowRight" ? 20 : e.key === "ArrowLeft" ? -20 : 0),
+              r.height +
+                (e.key === "ArrowDown" ? 20 : e.key === "ArrowUp" ? -20 : 0),
+            );
+          }}
+          onPointerDown={(e) => {
+            const r = box.current!.getBoundingClientRect();
+            move(r.left, r.top, true);
+            resizing.current = [e.clientX - r.width, e.clientY - r.height];
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            if (resizing.current)
+              setSize(
+                e.clientX - resizing.current[0],
+                e.clientY - resizing.current[1],
+              );
+          }}
+          onLostPointerCapture={() => {
+            resizing.current = null;
+            const r = box.current!.getBoundingClientRect();
+            move(r.left, r.top, true);
+          }}
+        >
+          <MoveDiagonal2 />
+        </button>
+      )}
     </section>
   );
 }

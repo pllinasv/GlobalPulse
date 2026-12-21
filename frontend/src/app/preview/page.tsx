@@ -1,7 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alerts, Comparison, Modal, Report } from "./Insights";
+import { unseen, type Watch } from "./analysis";
 import { flushSync } from "react-dom";
 import {
+  Bell,
+  Download,
+  ChartLine,
   Delete,
   Activity,
   ArrowUpRight,
@@ -25,7 +30,8 @@ import {
   Maximize,
   Minimize,
 } from "lucide-react";
-import { Panel } from "./Panel";
+import { useAccount } from "../Session";
+import { Panel, layoutKey } from "./Panel";
 import CountryHistory from "./CountryHistory";
 import { locationName } from "./geography";
 import BrandMark from "../BrandMark";
@@ -190,37 +196,49 @@ function Clock() {
 }
 
 export default function Preview() {
+  const accountKey = layoutKey(useAccount().id);
+  const [slot, switchSlot] = useState("1");
+  const storage = accountKey + "layout-" + slot + ":";
+  const [present, presenting] = useState(false);
+  const [speed, pace] = useState(1);
+  function endShow() {
+    presenting(false);
+    if (document.fullscreenElement) void document.exitFullscreen();
+  }
   const [menu, setMenu] = useState<"panels" | "layers" | "app" | null>(null);
   const [hidden, hide] = useState<Widget[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
     try {
-      const ids = JSON.parse(
-        localStorage.getItem("globalpulse:atlas:hidden") || "[]",
-      );
+      const saved = localStorage.getItem(accountKey + "slot");
+      if (saved && saved !== slot && ["1", "2", "3"].includes(saved)) {
+        switchSlot(saved);
+        return;
+      }
+      const ids = JSON.parse(localStorage.getItem(storage + "hidden") || "[]");
       if (Array.isArray(ids)) hide(widgetIds.filter((id) => ids.includes(id)));
     } catch {
       /* Start with all windows. */
     }
     setReady(true);
-  }, []);
+  }, [storage, accountKey, slot]);
   useEffect(() => {
     if (ready) {
       try {
-        localStorage.setItem(
-          "globalpulse:atlas:hidden",
-          JSON.stringify(hidden),
-        );
+        localStorage.setItem(storage + "hidden", JSON.stringify(hidden));
       } catch {
         /* Private browsing may disable storage. */
       }
     }
-  }, [hidden, ready]);
+  }, [hidden, ready, storage]);
   const [order, stack] = useState<string[]>([...widgetIds, "feed"]);
   const [layout, resetLayout] = useState(0);
   const [full, fullscreen] = useState(false);
   useEffect(() => {
-    const changed = () => fullscreen(!!document.fullscreenElement);
+    const changed = () => {
+      fullscreen(!!document.fullscreenElement);
+      if (!document.fullscreenElement) presenting(false);
+    };
     const close = (e: PointerEvent) => {
       if (!(e.target as Element).closest(".flyout")) setMenu(null);
     };
@@ -248,6 +266,7 @@ export default function Preview() {
   function panel(id: Widget) {
     return {
       id,
+      prefix: storage,
       front: order.indexOf(id) + 2,
       raise: () => raise(id),
       onClose: () => toggle(id),
@@ -256,7 +275,8 @@ export default function Preview() {
   function arrange() {
     try {
       for (const id of [...widgetIds, "feed"])
-        localStorage.removeItem("globalpulse:atlas:position:" + id);
+        for (const suffix of ["", ":size", ":mini"])
+          localStorage.removeItem(storage + id + suffix);
     } catch {
       /* The default layout also works without storage. */
     }
@@ -274,44 +294,106 @@ export default function Preview() {
   const [query, search] = useState("");
   const [region, filter] = useState("");
   const [focus, select] = useState<Point | null>(null);
-  const fires = useFeed<Hotspots>("/api/hotspots", retry, tab === 3);
+  const [dialog, show] = useState<
+    "Compare countries" | "Alerts" | "Export report" | null
+  >(null);
+  const [rules, watch] = useState<Watch[]>([]);
+  const [storageError, failSave] = useState(false);
+  function save(next: Watch[]) {
+    watch(next);
+    try {
+      localStorage.setItem(accountKey + "alerts", JSON.stringify(next));
+      failSave(false);
+    } catch {
+      failSave(true);
+    }
+  }
+  useEffect(() => {
+    try {
+      const data = JSON.parse(
+        localStorage.getItem(accountKey + "alerts") || "[]",
+      );
+      if (Array.isArray(data))
+        watch(
+          data.filter(
+            (r) =>
+              r &&
+              [0, 1, 2, 3].includes(r.layer) &&
+              Array.isArray(r.seen) &&
+              typeof r.country === "string",
+          ),
+        );
+    } catch {}
+    const params = new URLSearchParams(location.search);
+    const layer = Number(params.get("layer"));
+    if (tabs[layer]) setTab(layer);
+    if (params.get("q")) {
+      search(params.get("q")!);
+      open(true);
+      raise("feed");
+    }
+    const timer = setInterval(() => {
+      if (!document.hidden) refresh((n) => n + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [accountKey, raise]);
+  const fires = useFeed<Hotspots>(
+    "/api/hotspots",
+    retry,
+    tab === 3 || dialog === "Alerts" || rules.some((r) => r.layer === 3),
+  );
   const feed = tab === 3 ? fires : tab === 2 ? events : health;
-  const records = useMemo<Entry[]>(() => {
-    if (tab === 3) {
-      return (fires.data?.items ?? []).map((r) => ({
-        ...r,
-        country: locationName(r.lng, r.lat),
-        title: `MODIS ${r.satellite} · ${r.frp_mw} MW · confidence ${r.confidence}/100 · ${r.published.slice(11, 16)} UTC · ${r.lat.toFixed(3)}°, ${r.lng.toFixed(3)}°`,
-      }));
-    }
-    const data = health.data;
-    if (tab === 2) {
-      const e = events.data;
-      return e
-        ? [...e.disasters, ...e.earthquakes, ...e.news].map((item) => ({
-            ...item,
-            country: item.country || item.source,
-          }))
-        : [];
-    }
-    if (!data) return [];
-    if (!tab)
-      return data.reports.map((r) => ({
-        ...r,
-        title: r.title.replace(/<\/?(?:em|i|b|strong)>/gi, ""),
-      }));
-    return data.indicators.map((i) => {
-      const p = data.countries.find((c) => c.code === i.code);
-      return {
-        ...i,
-        lat: p?.lat,
-        lng: p?.lng,
-        title: i.value + " years at birth",
-        published: i.year,
-        source: "World Bank",
-      };
-    });
-  }, [tab, health.data, events.data, fires.data]);
+  const layers = useMemo(
+    () =>
+      tabs.map((_, tab): Entry[] => {
+        if (tab === 3) {
+          return (fires.data?.items ?? []).map((r) => ({
+            ...r,
+            country: locationName(r.lng, r.lat),
+            title: `MODIS ${r.satellite} · ${r.frp_mw} MW · confidence ${r.confidence}/100 · ${r.published.slice(11, 16)} UTC · ${r.lat.toFixed(3)}°, ${r.lng.toFixed(3)}°`,
+          }));
+        }
+        const data = health.data;
+        if (tab === 2) {
+          const e = events.data;
+          return e
+            ? [...e.disasters, ...e.earthquakes, ...e.news].map((item) => ({
+                ...item,
+                country: item.country || item.source,
+              }))
+            : [];
+        }
+        if (!data) return [];
+        if (!tab)
+          return data.reports.map((r) => ({
+            ...r,
+            title: r.title.replace(/<\/?(?:em|i|b|strong)>/gi, ""),
+          }));
+        return data.indicators.map((i) => {
+          const p = data.countries.find((c) => c.code === i.code);
+          return {
+            ...i,
+            lat: p?.lat,
+            lng: p?.lng,
+            title: i.value + " years at birth",
+            published: i.year,
+            source: "World Bank",
+          };
+        });
+      }),
+    [health.data, events.data, fires.data],
+  );
+  const records = layers[tab];
+  const unread = useMemo(
+    () => rules.reduce((n, r) => n + unseen(r, layers[r.layer]).length, 0),
+    [rules, layers],
+  );
+  function launch(tool: typeof dialog) {
+    setMenu(null);
+    play(false);
+    show(tool);
+  }
+
   const outbreakYears = useMemo(
     () =>
       Array.from(
@@ -340,7 +422,11 @@ export default function Preview() {
   const [step, seek] = useState<number | null>(null);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        if (present) {
+          presenting(false);
+          return;
+        }
         if (drawer && !menu) {
           open(false);
           select(null);
@@ -350,7 +436,7 @@ export default function Preview() {
     }
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [drawer, menu]);
+  }, [drawer, menu, present]);
   const dates = useMemo(
     () =>
       Array.from(
@@ -370,9 +456,9 @@ export default function Preview() {
       play(false);
       return;
     }
-    const timer = setTimeout(() => seek(index + 1), 450);
+    const timer = setTimeout(() => seek(index + 1), 900 / speed);
     return () => clearTimeout(timer);
-  }, [index, last, playing]);
+  }, [index, last, playing, speed]);
   const matches = useMemo(
     () =>
       timelineRecords.filter(
@@ -429,7 +515,12 @@ export default function Preview() {
     (p: Point | null) => {
       select(p);
       open(!!p);
-      if (p) raise("feed");
+      if (p) {
+        document
+          .querySelector<HTMLButtonElement>(".panel-feed[data-mini=true] .fold")
+          ?.click();
+        raise("feed");
+      }
       play(false);
     },
     [raise],
@@ -479,7 +570,47 @@ export default function Preview() {
           : "Connected";
 
   return (
-    <main className="nova">
+    <main className="nova" data-present={present}>
+      {present && (
+        <button className="exit-show" onClick={endShow}>
+          Exit presentation · Esc
+        </button>
+      )}
+      {dialog && (
+        <Modal title={dialog} close={() => show(null)}>
+          {dialog === "Compare countries" ? (
+            <Comparison countries={health.data?.countries ?? []} />
+          ) : dialog === "Alerts" ? (
+            <>
+              {storageError && (
+                <p role="alert">Storage unavailable. Changes are temporary.</p>
+              )}
+              <Alerts
+                rules={rules}
+                save={save}
+                layers={layers}
+                names={tabs}
+                tab={tab}
+                countries={health.data?.countries ?? []}
+              />
+            </>
+          ) : (
+            <Report
+              rows={list}
+              label={[
+                tabs[tab],
+                focus?.country,
+                region,
+                query,
+                outbreakYear,
+                index !== last && new Date(dates[index]).toISOString(),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          )}
+        </Modal>
+      )}
       <section className="sky" aria-label="Interactive atlas">
         <NetworkMap
           focus={focus}
@@ -497,10 +628,44 @@ export default function Preview() {
           >
             <Menu size={18} />
             <BrandMark size={30} />
-            GlobalPulse
+            GlobalPulse{unread > 0 && <b className="unread">{unread}</b>}
           </button>
           {menu === "app" && (
             <div className="popover">
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  presenting(true);
+                  if (!document.fullscreenElement)
+                    void document.documentElement
+                      .requestFullscreen?.()
+                      .catch(() => {});
+                }}
+              >
+                <Maximize />
+                Presentation
+              </button>
+              <button
+                onClick={() => {
+                  setMenu(null);
+                  window.dispatchEvent(new Event("atlas-search"));
+                }}
+              >
+                <Search />
+                Global search · ⌘K
+              </button>
+              <button onClick={() => launch("Compare countries")}>
+                <ChartLine />
+                Compare countries
+              </button>
+              <button onClick={() => launch("Alerts")}>
+                <Bell />
+                Alerts {unread || ""}
+              </button>
+              <button onClick={() => launch("Export report")}>
+                <Download />
+                Export report
+              </button>
               <Link href="/dashboard">
                 <LayoutDashboard />
                 Dashboard
@@ -582,6 +747,10 @@ export default function Preview() {
                 flushSync(() =>
                   hide((old) => old.filter((id) => id !== "search")),
                 );
+              const restore = searchField.current
+                ?.closest(".panel[data-mini=true]")
+                ?.querySelector<HTMLButtonElement>(".fold");
+              if (restore) flushSync(() => restore.click());
               raise("search");
               searchField.current?.focus();
             }}
@@ -628,6 +797,27 @@ export default function Preview() {
           )}
           {menu === "panels" && (
             <div className="popover">
+              <label>
+                Layout
+                <select
+                  aria-label="Window layout"
+                  value={slot}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    try {
+                      localStorage.setItem(accountKey + "slot", next);
+                    } catch {}
+                    setReady(false);
+                    hide([]);
+                    switchSlot(next);
+                    choose(null);
+                  }}
+                >
+                  {["1", "2", "3"].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
               {widgetIds.map((id) => {
                 const Icon = icons[id];
                 return (
@@ -661,7 +851,7 @@ export default function Preview() {
           )}
         </div>
 
-        <div key={layout} className="windows">
+        <div key={slot + "-" + layout} className="windows">
           {!hidden.includes("search") && (
             <Panel {...panel("search")} title="Search">
               <div className="query">
@@ -808,6 +998,14 @@ export default function Preview() {
                 >
                   {playing ? <Pause /> : <Play />}
                 </button>
+                <button
+                  className="speed"
+                  title="Replay speed"
+                  aria-label="Replay speed"
+                  onClick={() => pace(speed === 4 ? 0.5 : speed * 2)}
+                >
+                  {speed}×
+                </button>
                 <div className="scrubber">
                   <div aria-hidden="true">
                     {buckets.map((n, i) => (
@@ -868,6 +1066,7 @@ export default function Preview() {
           )}
           {drawer && (
             <Panel
+              prefix={storage}
               id="feed"
               title={focus?.country || "Activity feed"}
               front={order.indexOf("feed") + 2}

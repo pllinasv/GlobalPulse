@@ -100,3 +100,14 @@
   .world-game-side { padding: 16px; }
   .world-map-bottom span:last-child { display: none; }
 }
+.world-game .world-spread-arrow {animation: travel 2s linear infinite;opacity:1;pointer-events:none}
+.migration-route {fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:4 8;animation:travel 3s linear infinite;pointer-events:none}
+@keyframes travel {to{stroke-dashoffset:-60}}
+.measures {padding:20px;border-top:1px solid var(--line);overflow:auto}
+.measures p,.measures div,.measures details{margin:12px 0}
+.measures small{color:var(--muted);display:inline-block;padding:8px}
+.measures table {width:100%;margin:12px 0;font:12px var(--mono);text-align:left}
+.measures summary{font-weight:600}
+.measures details{border-top:1px solid var(--line);padding-top:12px;overflow:auto}
+.measures button {margin:3px}
+.world-map-panel {min-width:0}
