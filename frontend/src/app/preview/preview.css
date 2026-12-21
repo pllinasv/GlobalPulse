@@ -70,7 +70,7 @@
 .windows {
   pointer-events: none;
 }
-.panel,
+:where(.nova) .panel,
 .popover,
 .tools,
 .maptools,
@@ -84,7 +84,7 @@
     0 8px 26px #01081152;
   border-radius: 12px;
 }
-.panel {
+:where(.nova) .panel {
   position: absolute;
   pointer-events: auto;
   width: 254px;
@@ -264,7 +264,7 @@
 .summary svg {
   color: var(--accent);
 }
-.panel small {
+:where(.nova) .panel small {
   display: block;
   color: var(--muted);
   padding: 0 14px 14px;
