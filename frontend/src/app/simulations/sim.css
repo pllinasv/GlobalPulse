@@ -16,16 +16,17 @@
 }
 .lab header {
   padding: 18px 0;
-  border-bottom: 1px solid #315054;
+  border-bottom: 1px solid var(--line);
   justify-content: flex-start;
   gap: 24px;
+  flex-wrap: wrap;
 }
 .lab header strong {
   display: flex;
   align-items: center;
   gap: 8px;
   font:
-    800 19px Manrope,
+    800 19px "DM Sans",
     sans-serif;
 }
 .lab a,
@@ -36,13 +37,15 @@
   cursor: pointer;
 }
 .lab nav {
+  display: flex;
+  gap: 6px;
   margin-left: auto;
 }
 .lab button,
 .lab select {
-  background: #112d32;
-  border: 1px solid #466366;
-  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
   padding: 10px 15px;
   color: var(--ink);
   font: inherit;
@@ -59,7 +62,7 @@
 .lab button[aria-pressed="true"],
 .lab .primary {
   background: var(--accent);
-  color: #142c22;
+  color: var(--base);
   font-weight: 700;
 }
 .lab-title {
@@ -72,7 +75,7 @@
 .lab h2 {
   margin: 0;
   font:
-    700 clamp(26px, 3vw, 38px) Manrope,
+    700 clamp(26px, 3vw, 38px) "DM Sans",
     sans-serif;
   letter-spacing: -0.03em;
 }
@@ -80,15 +83,17 @@
   font-size: 19px;
 }
 .lab p {
-  color: #b4ccc3;
+  color: var(--muted);
   margin: 5px 0;
   line-height: 1.55;
 }
 .workspace {
+  border-radius: 12px;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 1fr 315px;
-  border: 1px solid #38585b;
-  background: #10282d;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 .field {
   display: flex;
@@ -112,11 +117,11 @@
   padding: 22px;
 }
 .lab aside {
-  border-left: 1px solid #38585b;
+  border-left: 1px solid var(--line);
 }
 .lab dl {
   padding-bottom: 12px;
-  border-bottom: 1px solid #38585b;
+  border-bottom: 1px solid var(--line);
 }
 .lab dl div {
   margin: 10px 0;
@@ -129,7 +134,7 @@
 }
 .lab dd,
 .transport strong {
-  font: 700 19px monospace;
+  font: 700 19px var(--mono);
 }
 .lab label,
 .lab details {
@@ -171,7 +176,7 @@
 .lab td,
 .lab th {
   padding: 10px;
-  border-bottom: 1px solid #38585b;
+  border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
 .compare-actions {
@@ -191,7 +196,7 @@
   }
   .lab aside {
     border-left: none;
-    border-top: 1px solid #38585b;
+    border-top: 1px solid var(--line);
   }
   .lab header strong {
     display: none;
@@ -245,7 +250,7 @@
 .trend-subtitle {
   display: block;
   margin-top: 4px;
-  color: #b4ccc3;
+  color: var(--muted);
   font-size: 11px;
 }
 .trend-head button {
@@ -254,13 +259,13 @@
 }
 .trend-body {
   margin: 26px 8px 44px 0;
-  font: 12px monospace;
+  font: 12px var(--mono);
 }
 .trend-scale {
   flex-direction: column;
   align-items: flex-end;
   height: 170px;
-  color: #bdcfcf;
+  color: var(--muted);
 }
 .plot {
   flex: 1;
@@ -297,7 +302,7 @@
   position: absolute;
   top: calc(100% + 10px);
   width: 100%;
-  color: #bdcfcf;
+  color: var(--muted);
 }
 .trend-legend {
   justify-content: flex-start;

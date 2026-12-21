@@ -1,10 +1,4 @@
 .nova {
-  --accent: #60efdc;
-  --line: #28444d;
-  --muted: #9db8c1;
-  --surface: #0a1a22f5;
-  --ink: #e6f4f6;
-  --mono: "IBM Plex Mono", monospace;
   --edge: clamp(14px, 1.65vw, 32px);
   color: var(--ink);
   font:

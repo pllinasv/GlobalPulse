@@ -101,9 +101,6 @@
   border-radius: 9px;
   background: #06121bc9;
 }
-:where(.nova) .identity > button svg:not(.lucide) {
-  filter: brightness(1.95) saturate(1.5) hue-rotate(70deg);
-}
 .layer-switch,
 .tools,
 .maptools {

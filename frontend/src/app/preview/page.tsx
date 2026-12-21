@@ -37,8 +37,6 @@ const NetworkMap = dynamic(() => import("./Network"), {
   loading: () => <div className="network">Loading atlas…</div>,
 });
 
-import "@fontsource/ibm-plex-mono/400.css";
-import "@fontsource/ibm-plex-mono/500.css";
 import "./preview.css";
 import "./network.css";
 

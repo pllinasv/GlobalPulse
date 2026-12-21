@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, LogOut, RefreshCw } from "lucide-react";
 import { api, useAccount, type Person } from "../Session";
+import BrandMark from "../BrandMark";
 import Admin from "./Admin";
 
 import {
@@ -22,13 +23,13 @@ function Chart({ rows }: { rows: Row[] }) {
   const span = Number(rows[rows.length - 1].year) - first;
   const x = (i: number) =>
     span ? 36 + (528 * (Number(rows[i].year) - first)) / span : 300;
-  const y = (n: number) => 158 - (n / max) * 125;
+  const y = (n: number) => 145 - (n / max) * 112;
   return (
     <section className="panel">
       <h2>Published notices by year</h2>
       <p>
-        <span style={{ color: "#52674f" }}>● WHO</span>　
-        <span style={{ color: "#a45b3c" }}>● CDC including travel</span>
+        <span style={{ color: "var(--accent)" }}>● WHO</span>　
+        <span style={{ color: "var(--amber)" }}>● CDC including travel</span>
       </p>
       <svg
         className="annual"
@@ -39,8 +40,8 @@ function Chart({ rows }: { rows: Row[] }) {
         {[0, 1, 2].map((n) => (
           <path
             key={n}
-            d={"M20 " + (158 - n * 62.5) + "H580"}
-            stroke="#d9d2c4"
+            d={"M20 " + (145 - n * 56) + "H580"}
+            stroke="var(--line)"
             strokeDasharray="3 5"
           />
         ))}
@@ -50,7 +51,7 @@ function Chart({ rows }: { rows: Row[] }) {
           </text>
         ))}
         {["who", "cdc"].map((source, j) => (
-          <g key={source} fill={j ? "#a45b3c" : "#52674f"}>
+          <g key={source} fill={j ? "var(--amber)" : "var(--accent)"}>
             {rows.map((r, i) =>
               r[source] === null ? null : (
                 <g key={i}>
@@ -62,12 +63,12 @@ function Chart({ rows }: { rows: Row[] }) {
                         x2={x(i)}
                         y1={y(Number(rows[i - 1][source]))}
                         y2={y(Number(r[source]))}
-                        stroke={j ? "#a45b3c" : "#52674f"}
+                        stroke={j ? "var(--amber)" : "var(--accent)"}
                         strokeWidth="2"
                       />
                     )}
                   <circle cx={x(i)} cy={y(Number(r[source]))} r="4" />
-                  <text x={x(i)} y={y(Number(r[source])) + (j ? 16 : -16)}>
+                  <text x={x(i)} y={y(Number(r[source])) + (j ? 19 : -16)}>
                     {r[source]}
                   </text>
                 </g>
@@ -120,7 +121,7 @@ function Analytics({ version }: { version: number }) {
   const mine = useData<Page>("analytics/my-usage", version);
   return (
     <>
-      <div className="bar">
+      <div className="bar filters">
         <label>
           Country
           <select
@@ -272,8 +273,11 @@ export default function Dashboard() {
     <main className="portal dashboard">
       <header>
         <Link href="/">
-          <ArrowLeft size={16} /> Explorer
+          <ArrowLeft size={16} /> Live map
         </Link>
+        <h1>
+          <BrandMark /> Dashboard
+        </h1>
         <strong>{user.name}</strong>
         <button
           onClick={async () => {
