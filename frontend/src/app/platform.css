@@ -134,6 +134,15 @@
 .access p {
   margin: 0 0 8px;
 }
+.access .access-error {
+  margin: 0;
+  padding: 12px 14px;
+  color: #842b1d;
+  background: #fff0ec;
+  border: 1px solid #d88c7b;
+  border-radius: 8px;
+  font-size: 14px;
+}
 .access .quiet {
   justify-content: center;
   border-color: transparent;

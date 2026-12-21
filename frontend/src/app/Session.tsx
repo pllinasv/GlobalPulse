@@ -55,11 +55,15 @@ export async function api<T>(
     if (await renew()) result = await call();
     else window.dispatchEvent(new Event("session-ended"));
   }
-  if (!result.ok)
+  if (!result.ok) {
+    const message = (await result.json().catch(() => null))?.error?.message;
     throw Error(
-      (await result.json().catch(() => null))?.error?.message ||
-        "Service temporarily unavailable",
+      message ||
+        (result.status >= 500
+          ? "The GlobalPulse service is temporarily unavailable. Please try again shortly."
+          : "The request could not be completed. Please check your details and try again."),
     );
+  }
   return result.status === 204 ? (undefined as T) : result.json();
 }
 
@@ -118,7 +122,13 @@ export default function Session({ children }: { children: ReactNode }) {
       });
       set(user);
     } catch (e) {
-      warn((e as Error).message);
+      warn(
+        e instanceof TypeError
+          ? "Couldn't reach the GlobalPulse service. Please try again in a moment."
+          : e instanceof Error
+            ? e.message
+            : "Something went wrong. Please try again.",
+      );
     } finally {
       busy(false);
     }
@@ -163,7 +173,11 @@ export default function Session({ children }: { children: ReactNode }) {
           />
         </label>
         {register && <small>Use at least 10 characters.</small>}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="access-error" role="alert" aria-live="assertive">
+            {error}
+          </p>
+        )}
         <button className="action" disabled={waiting}>
           {waiting ? "Connecting…" : register ? "Create account" : "Sign in"}{" "}
           <ArrowRight size={17} />
